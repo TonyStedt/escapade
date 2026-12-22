@@ -6,6 +6,8 @@ import { C } from '../gfx/palette';
 export interface HudState {
   /** Seconds left. */
   time: number;
+  /** Colour of the clock: red as a warning. */
+  timeLow: boolean;
   score: number;
   /** Stage time in frames. */
   lap: number;
@@ -26,7 +28,7 @@ const STAGES = 5;
 
 export function drawHud(fb: Framebuffer, s: HudState): void {
   fb.text('TIME', 8, 8, C.yellow);
-  fb.text(pad(s.time, 2, ' '), 44, 8, C.white, 2);
+  fb.text(pad(s.time, 2, ' '), 44, 8, s.timeLow ? C.red : C.white, 2);
 
   fb.text('SCORE', 104, 8, C.yellow);
   fb.textRight(pad(s.score, 8, ' '), 216, 8, C.white);

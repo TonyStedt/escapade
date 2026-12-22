@@ -1,8 +1,8 @@
 import { ROAD, UNITS_PER_M } from '../core/config';
 import { Rng } from '../core/rng';
-import type { Framebuffer } from '../gfx/framebuffer';
+import type { SceneSprite } from '../gfx/scene';
 import { SCENERY, type SceneryDef } from '../gfx/scenery';
-import type { Placed, RoadView } from '../road/road';
+import type { RoadView } from '../road/road';
 import { VERGE } from '../road/road';
 import type { Track } from '../road/track';
 
@@ -23,8 +23,6 @@ export interface Hit {
   reach: number;
 }
 
-/** Sprites on screen at once, like the original hardware. The nearest ones win. */
-const MAX_SPRITES = 128;
 /** Sprites lower than this on screen are not worth drawing. */
 const MIN_HEIGHT = 2;
 
@@ -78,17 +76,15 @@ export class Scenery {
     return null;
   }
 
-  /** Draw the objects between two distances, far to near. */
-  draw(fb: Framebuffer, road: RoadView, from: number, to: number): void {
-    const visible: { object: SceneryObject; at: Placed }[] = [];
+  /** Objects between two distances, as seen from the camera. */
+  sprites(road: RoadView, from: number, to: number): SceneSprite[] {
+    const out: SceneSprite[] = [];
     for (const { object, z } of this.between(from, to)) {
+      const { sprite, size } = object.def;
       const at = road.place(this.track, z, object.x);
-      if (!at || at.scale * object.def.size * object.def.sprite.h < MIN_HEIGHT) continue;
-      visible.push({ object, at });
-      if (visible.length === MAX_SPRITES) break;
+      if (!at || at.scale * size * sprite.h < MIN_HEIGHT) continue;
+      out.push({ z, sprite, at, size, flip: object.flip });
     }
-    for (const { object, at } of visible.reverse()) {
-      fb.sprite(object.def.sprite, at.x, at.y, at.scale * object.def.size, object.flip, at.clip);
-    }
+    return out;
   }
 }

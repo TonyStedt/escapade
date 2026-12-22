@@ -34,6 +34,11 @@ export function crashInto(car: Wreck, clear: number): Crash {
   return new Roll(car);
 }
 
+/** A hard hit from traffic: spin, with the number of turns set by the speed at impact. */
+export function spinOut(car: Wreck, impactSpeed: number): Crash {
+  return new Spin(car, impactSpeed);
+}
+
 /** Direction back to the road from wherever the car is. */
 export const towardsRoad = (x: number) => (x > 0 ? -1 : 1);
 /** 0 to 1, fast at first. */
@@ -41,7 +46,7 @@ const easeOut = (t: number) => 1 - (1 - t) ** 2;
 /** Height of a hop, 0 at both ends and 1 in the middle. */
 const arc = (t: number) => 4 * t * (1 - t);
 /** The model turns around its middle, which is ahead of the painted car's tail. */
-const MODEL_Y = CAR_Y - 9 + MODEL_ORIGIN;
+export const MODEL_Y = CAR_Y - 9 + MODEL_ORIGIN;
 
 /** Low speed: the car hops and stops. */
 class Bump implements Crash {
@@ -78,9 +83,9 @@ class Spin implements Crash {
   private readonly frames: number;
   private readonly side: number;
 
-  constructor(car: Wreck) {
+  constructor(car: Wreck, impactSpeed = car.speed) {
     this.from = car.speed;
-    this.turns = car.speed <= CRASH.doubleSpinSpeed ? 1 : 2;
+    this.turns = impactSpeed <= CRASH.doubleSpinSpeed ? 1 : 2;
     this.frames = CRASH.spinFrames[this.turns - 1];
     this.side = towardsRoad(car.x);
   }

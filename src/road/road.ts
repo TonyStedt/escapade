@@ -14,6 +14,8 @@ export interface Placed {
   y: number;
   /** Screen pixels per u. */
   scale: number;
+  /** Direction of the road there, seen from the camera: sideways u per u ahead. */
+  heading: number;
   /** Rows from here down are hidden behind nearer ground. */
   clip: number;
 }
@@ -50,8 +52,15 @@ export class RoadView {
     height: 0,
     clip: SCREEN_H,
   }));
+  /** Screen column straight ahead of the camera. */
+  readonly centerX = SCREEN_W / 2;
   private distance = 0;
   private cameraX = 0;
+
+  /** Distance along the road of the camera. */
+  get cameraZ(): number {
+    return this.distance;
+  }
 
   /**
    * @param distance how far the camera has travelled, in u
@@ -120,6 +129,7 @@ export class RoadView {
       x: SCREEN_W / 2 + (offset + x - this.cameraX) * scale,
       y: this.screenY(depth, segment.height + track.slopeAt(z) * d),
       scale,
+      heading: segment.heading + track.bendAt(z) * d,
       clip: segment.clip,
     };
   }

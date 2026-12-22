@@ -1,13 +1,14 @@
-import { CAR, CRASH, PULL, ROAD, SCREEN_W } from '../core/config';
+import { CAR, CRASH, PULL, ROAD, SCREEN_W, TRAFFIC } from '../core/config';
 import { approach, type Controls } from '../core/input';
 import { carFrame, MAX_TURN } from '../gfx/car';
+import { SPIN_FRAMES, spinFrame } from '../gfx/carmodel';
 import { CAR_Y, drawShadow, puffFrame, type Puff } from '../gfx/effects';
 import type { Framebuffer } from '../gfx/framebuffer';
 import { C, LAMP, TREAD } from '../gfx/palette';
 import { VERGE } from '../road/road';
 import type { Track } from '../road/track';
 import type { Hit } from '../world/scenery';
-import { type Crash, crashInto, towardsRoad } from './crash';
+import { type Crash, crashInto, MODEL_Y, spinOut, towardsRoad } from './crash';
 
 export type Gear = 'low' | 'high';
 
@@ -39,6 +40,8 @@ export class Player {
   crash: Crash | null = null;
   /** The object hit last. It is ignored from then on, so the car can't get stuck on it. */
   struckZ = NaN;
+  /** carZ at the end of the previous frame. */
+  previousZ: number = ROAD.nearZ;
 
   private steer = 0;
   /** Index into CAR.brake, or -1 when not braking. */
@@ -48,6 +51,9 @@ export class Player {
   private shiftTimer = 0;
   private spinTimer = 0;
   private launching = false;
+  /** Sliding sideways after contact with traffic: frames left and sideways speed. */
+  private skidTimer = 0;
+  private skidSpeed = 0;
   private tilt = 0;
   private frame = 0;
 
@@ -75,8 +81,29 @@ export class Player {
     this.crash = crashInto(this, clear);
   }
 
+  /**
+   * Run into the back of another vehicle.
+   * @param closing how much faster the player was
+   * @param away    direction to slide in, -1 or 1
+   */
+  rearEnd(closing: number, vehicleSpeed: number, away: number): void {
+    const impact = this.speed;
+    this.skid(away, Math.min(this.speed, vehicleSpeed * TRAFFIC.hitSpeed));
+    if (closing < TRAFFIC.spinClosing) return;
+    this.skidTimer = 0;
+    this.crash = spinOut(this, impact);
+  }
+
+  /** Lose grip and slide sideways at a new speed. */
+  skid(away: number, speed: number): void {
+    this.speed = speed;
+    this.skidTimer = TRAFFIC.skidFrames;
+    this.skidSpeed = away * TRAFFIC.skidSpeed;
+  }
+
   update(controls: Controls, track: Track): void {
     this.frame++;
+    this.previousZ = this.carZ;
     if (this.crash) {
       if (this.crash.update(this)) this.restart();
       this.move(track);
@@ -86,7 +113,8 @@ export class Player {
     this.brakeLevel = controls.brake > 0 ? Math.min(FULL_BRAKE, Math.floor(controls.brake * CAR.brake.length)) : -1;
 
     this.changeGear(controls);
-    this.drive(controls.accel);
+    if (this.skidTimer > 0) this.skidTimer--;
+    this.drive(this.skidTimer > 0 ? 0 : controls.accel);
     this.move(track);
     this.corner(track);
   }
@@ -105,6 +133,7 @@ export class Player {
     this.ratio = CAR.topSpeed.low;
     this.shiftTimer = 0;
     this.spinTimer = 0;
+    this.skidTimer = 0;
   }
 
   private changeGear(controls: Controls): void {
@@ -161,7 +190,12 @@ export class Player {
     const curve = track.curveAt(at);
     const grip = Math.min(1, this.speed / CAR.fullSteerSpeed);
     const push = curve * CAR.curvePush * (this.speed / CAR.topSpeed.high);
-    this.x += this.steer * CAR.steerRate * grip - push;
+    const skidding = this.skidTimer > 0;
+    this.x += this.steer * CAR.steerRate * grip * (skidding ? TRAFFIC.skidGrip : 1) - push;
+    if (skidding) {
+      this.x += this.skidSpeed;
+      this.skidSpeed *= TRAFFIC.skidDecay;
+    }
 
     const verge = track.edgeAt(at) + VERGE;
     const limit = verge + CAR.maxStray;
@@ -206,14 +240,21 @@ export class Player {
     }
 
     drawShadow(fb, cx);
-    fb.sprite(carFrame(turn, this.tilt, gust), cx, CAR_Y - bump);
+    if (this.skidTimer > 0) {
+      // The tail swings out one way and then the other.
+      const t = 1 - this.skidTimer / TRAFFIC.skidFrames;
+      const swing = -Math.sign(this.skidSpeed) * Math.sin(t * Math.PI * 2) * (1 - t * 0.5) * 2.4;
+      fb.sprite(spinFrame(swing / SPIN_FRAMES), cx, MODEL_Y - bump);
+    } else {
+      fb.sprite(carFrame(turn, this.tilt, gust), cx, CAR_Y - bump);
+    }
     this.drawPuffs(fb, cx);
   }
 
   /** Smoke and dust from the rear wheels. */
   private drawPuffs(fb: Framebuffer, cx: number): void {
     const hardBrake = this.brakeLevel === FULL_BRAKE && this.speed > 40;
-    const smoke = this.launching || this.spinTimer > 0 || this.slipping || hardBrake;
+    const smoke = this.launching || this.spinTimer > 0 || this.slipping || this.skidTimer > 0 || hardBrake;
     for (const side of [-1, 1] as const) {
       const off = side < 0 ? this.leftOff : this.rightOff;
       const kind: Puff | null = off ? (this.speed > 10 ? 'dust' : null) : smoke ? 'smoke' : null;

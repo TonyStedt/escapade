@@ -4,7 +4,8 @@ A faithful tribute to a classic 1986 sprite-scaling arcade driving game (referre
 "the original"). The full spec is in [SPEC-ESCAPADE.md](SPEC-ESCAPADE.md); read it before any phase
 of work. This file summarizes the conventions that apply to every change.
 
-**Status:** Phases 1-3 done (road engine, car handling, stage 1-1 scenery, crashes). Phase 4 is next.
+**Status:** Phases 1-4 done (road engine, car handling, stage 1-1 scenery, crashes, traffic, scoring,
+clock). Phase 5 is next. Until checkpoints arrive, stage 1-1 repeats and a run ends when its 75 s are up.
 
 ## Commands
 
@@ -59,8 +60,9 @@ of work. This file summarizes the conventions that apply to every change.
   measured from the outer edge of the rumble strip. Keep objects on the sand where there is sea.
 - Bend arrows stand on the outside of the bend. The sprite points right; use `flip: true` for left.
   Never mirror sprites with text.
-- `Scenery` (`src/world/scenery.ts`) draws far to near, at most 128 sprites, in two passes: objects
-  beyond the car before it, nearer ones after it. `RoadView.place()` gives position, scale and the
+- `Scenery` (`src/world/scenery.ts`) and `Traffic` hand over `SceneSprite`s (`src/gfx/scene.ts`).
+  `Game` sorts them together, keeps the nearest 128, and draws those beyond the car before it and
+  nearer ones after it. `RoadView.place()` gives position, scale and the
   scanline where a crest hides the object.
 
 ## Timing
@@ -77,7 +79,8 @@ of work. This file summarizes the conventions that apply to every change.
 
 - Tunables live in data, not buried in code. Stage road sections, scenery placement, and palettes go
   in `src/world/stages/*.ts`, with comments documenting tuning values.
-- All score values go in one table, and so do all time limits. They default to the original's values.
+- All score values are in `SCORES` (`src/core/scores.ts`). Time limits, traffic limits and the two
+  difficulty settings are in `src/core/rules.ts`. They default to the original's values.
 - Stages are identified by tree position (`1-1` to `5-5`). From N-k, the left fork leads to (N+1)-k
   and the right fork to (N+1)-(k+1).
 - Values marked (†) in the spec are unconfirmed. Don't treat them as facts about the original.
@@ -110,6 +113,20 @@ of work. This file summarizes the conventions that apply to every change.
   `src/gfx/model.ts`). Normal driving uses the hand-painted views in `src/gfx/car.ts`. If the car's
   design changes, change both.
 
+## Traffic
+
+- `Traffic` (`src/entities/traffic.ts`), tuned in `TRAFFIC` in `src/core/config.ts`. Vehicles appear
+  at the horizon, only when the player is fast enough to catch them. They move aside for the player
+  30 m ahead, pass or follow slower vehicles, and steer around the player when coming from behind.
+- Running into one skids the car (`Player.skid`), or spins it when the speed difference is large.
+  A side swipe only skids. Each vehicle scores one overtake.
+- The five vehicles are 3D models in `src/gfx/vehicles.ts`, built in blue and recoloured per paint.
+
+## Clock and phases
+
+- `Game.phase` is `driving`, then `coasting` once time is up (engine dead, steering and brakes still
+  work), then `over` when the car has stopped. Enter starts a new run.
+
 ## Input
 
 - The game reads `Controls` (`src/core/input.ts`): analog `steer`, `accel` and `brake`, plus
@@ -123,7 +140,7 @@ of work. This file summarizes the conventions that apply to every change.
 ## Controls (current)
 
 Left/Right or A/D to steer · Up/W to accelerate · Down/S to brake · Space to change gear ·
-G for automatic gears on/off · P/Esc to pause. Gamepad: left stick, triggers, A for gear, Y for
+G for automatic gears on/off · P/Esc to pause · Enter to restart after game over. Gamepad: left stick, triggers, A for gear, Y for
 automatic gears.
 
 ## Build order

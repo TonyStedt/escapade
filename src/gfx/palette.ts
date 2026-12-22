@@ -73,6 +73,27 @@ const COLORS = {
   jeans: '#3858a8',
   dress: '#e85898',
 
+  // Traffic. Each paint is a dark, a base and a light shade.
+  blueDark: '#183878',
+  blueBase: '#2858c0',
+  blueLight: '#5890f0',
+  goldDark: '#a07010',
+  goldBase: '#e8b820',
+  goldLight: '#ffe468',
+  pearlDark: '#8890a0',
+  pearlBase: '#d0d4e0',
+  pearlLight: '#f8f8ff',
+  greenDark: '#105838',
+  greenBase: '#209058',
+  greenLight: '#58c888',
+  orangeDark: '#983808',
+  orangeBase: '#e06818',
+  orangeLight: '#ffa050',
+  /** Tail lamps of the traffic. The player's `lamp` changes when braking. */
+  tail: '#b81820',
+  boxShade: '#a8acb8',
+  box: '#e0e4ec',
+
   // Player car and occupants: 15 colours.
   carOutline: '#200810',
   carDark: '#880c10',

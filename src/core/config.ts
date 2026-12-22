@@ -137,6 +137,63 @@ export const CRASH = {
   panFrames: 45,
 } as const;
 
+/** Other cars. Speeds in km/h, distances in u (30 u = 1 m), times in frames. */
+export const TRAFFIC = {
+  /** Preferred speeds, and the least a boxed-in vehicle slows to. Original values. */
+  cruise: { min: 170, max: 230 },
+  slowest: 112,
+  /** New vehicles are at least this much slower than the player, or they would never meet. */
+  minClosing: 20,
+
+  /** Where vehicles appear: far enough to be a dot on the horizon. */
+  spawnAt: 10_000,
+  /** Gone from the game this far ahead or behind. */
+  farthest: 11_500,
+  behind: 4_500,
+  firstSpawn: 60,
+  spawnPause: { min: 30, max: 150 },
+  /** Free lane needed around a new vehicle. */
+  spawnGap: 1_200,
+
+  /** Closer sideways than this counts as being in the same line. */
+  inLine: 80,
+  /**
+   * Vehicles move aside for a player this close behind (30 m). At full speed
+   * that is only just in time, and swerving late can put both in the same lane.
+   */
+  asideGap: 900,
+  /** They follow, or pass, something slower this close ahead. */
+  followGap: 900,
+  stopGap: 300,
+  /** Free road needed either way to change lane. */
+  laneGap: 420,
+  /** Sideways speed when changing lane, and the wait before the next change. */
+  laneRate: 2.4,
+  patience: 100,
+  accel: 0.5,
+  brake: 1.6,
+  /** A vehicle held up behind the player this long is taken away. */
+  maxWait: 240,
+
+  /** How far ahead of its middle the player's car makes contact. */
+  reachAhead: 35,
+  /** Running into something this much slower spins the car; otherwise it skids. */
+  spinClosing: 105,
+  /** Speed after a rear-end hit and a side swipe, as a share of the vehicle's / own speed. */
+  hitSpeed: 0.85,
+  swipeSpeed: 0.9,
+  /** Share of the speed difference passed on to the vehicle that was hit. */
+  pushOn: 0.3,
+  shove: 4,
+  shoveDecay: 0.94,
+  immuneFrames: 45,
+  /** The player's skid: sideways speed, how it fades, its length, and the steering left. */
+  skidSpeed: 6.5,
+  skidDecay: 0.96,
+  skidFrames: 45,
+  skidGrip: 0.35,
+} as const;
+
 /**
  * Engine pull by revs, both as shares of their maximum. Shaped like the
  * original's: gentle at first, strongest near 3/4 revs, fading at the redline.

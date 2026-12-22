@@ -1,5 +1,5 @@
 import type { Sprite } from './bitmap';
-import { type Ball, type Face, type Model, renderModel, type Vec, wheel } from './model';
+import { type Ball, disc, type Face, type Model, renderModel, type Vec, wheel } from './model';
 import { C } from './palette';
 
 /**
@@ -86,17 +86,6 @@ function buildModel(occupied: boolean): Model {
     }
   }
   return { faces, balls };
-}
-
-/** An upright disc facing the tail. */
-function disc([x, y, z]: Vec, r: number, color: number): Face {
-  return {
-    color,
-    points: Array.from({ length: 10 }, (_, i): Vec => {
-      const a = (i / 10) * Math.PI * 2;
-      return [x + Math.cos(a) * r, y + Math.sin(a) * r, z];
-    }),
-  };
 }
 
 const W = 224;
