@@ -35,7 +35,7 @@ export const STAGE_2_2: StageDef = {
     { length: 60 },
     { length: 200, curve: -2.6 },
     { length: 90 },
-    { length: 220, curve: 3 },
+    { length: 220, curve: 4.7 },
     { length: 80, slope: 8 },
     { length: 140, slope: 12 },
     // Blind crest into a left-hander.
@@ -48,9 +48,9 @@ export const STAGE_2_2: StageDef = {
     // The narrows: quick left-right-left.
     { length: 160, curve: -3 },
     { length: 60 },
-    { length: 170, curve: 3.2 },
+    { length: 170, curve: 4.7 },
     { length: 60 },
-    { length: 170, curve: -3.2 },
+    { length: 170, curve: -4.9 },
     { length: 120, slope: 10 },
     { length: 140, slope: -10 },
     { length: 200, curve: 2.2 },
@@ -72,11 +72,12 @@ export const STAGE_2_2: StageDef = {
     { what: ['cliffLow', 'boulder'], at: 2970, to: 3160, every: 14, side: 0, gap: 230, spread: 120 },
     // Arrows stand in front of the walls, on the outside of the tighter bends.
     { what: 'arrow', at: 490, to: 680, every: 28, side: 1, gap: 40, flip: true },
-    { what: 'arrow', at: 775, to: 980, every: 28, side: -1, gap: 40, flip: false },
+    { what: 'arrow', at: 692, side: 0, gap: 40, flip: false },
+    { what: 'arrow', at: 775, to: 980, every: 18, side: -1, gap: 40, flip: false },
     { what: 'arrow', at: 1215, to: 1500, every: 28, side: 1, gap: 40, flip: true },
     { what: 'arrow', at: 2090, to: 2240, every: 26, side: 1, gap: 40, flip: true },
-    { what: 'arrow', at: 2305, to: 2460, every: 26, side: -1, gap: 40, flip: false },
-    { what: 'arrow', at: 2540, to: 2690, every: 26, side: 1, gap: 40, flip: true },
+    { what: 'arrow', at: 2305, to: 2460, every: 18, side: -1, gap: 40, flip: false },
+    { what: 'arrow', at: 2540, to: 2690, every: 18, side: 1, gap: 40, flip: true },
     { what: 'arrow', at: 2965, to: 3150, every: 30, side: -1, gap: 60, flip: false },
   ],
 };

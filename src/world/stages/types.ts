@@ -13,7 +13,8 @@ export interface RoadSection {
   /**
    * Positive bends right, negative left. The radius is 333 m / curve: 1 is a
    * gentle bend, 2 needs real steering, 3.5 is the limit at top speed, and
-   * anything tighter means braking or lifting off.
+   * tighter means lifting off: 4.5 holds at about 225 km/h, 5.4 at about 185. It takes
+   * 160 m or more of that to push a flat-out car off the road.
    */
   curve?: number;
   /** Percent, positive uphill. 8 is a mild hill, 20 a steep one. */

@@ -15,15 +15,15 @@ const ROAD: readonly RoadSection[] = [
   { length: 80, slope: 12 },
   { length: 90, slope: -12 },
   // 1490
-  { length: 240, curve: 2.4 },
+  { length: 240, curve: 4.6 },
   { length: 120 },
   { length: 300, lanes: 4, curve: -1.6 },
   { length: 260, lanes: 4 },
   { length: 160, lanes: 3 },
   // 2570
-  { length: 240, curve: -2.5 },
+  { length: 240, curve: -4.8 },
   { length: 90 },
-  { length: 240, curve: 2.3 },
+  { length: 240, curve: 4.6 },
   { length: 90, slope: 14 },
   { length: 110, slope: -14 },
   { length: 210 },
@@ -31,7 +31,7 @@ const ROAD: readonly RoadSection[] = [
 
 /**
  * 4-1 Backcountry. The easy fourth stage: dry scrub on rough, bumpy ground. The
- * bends are medium and the roadside is mostly open.
+ * bends are medium, three of them tight, and the roadside is mostly open.
  */
 export const STAGE_4_1: StageDef = {
   id: '4-1',

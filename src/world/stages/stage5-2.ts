@@ -4,7 +4,8 @@ import type { RoadSection, StageDef } from './types';
 /** Own length 3520 m. */
 const ROAD: readonly RoadSection[] = [
   { length: 260, lanes: 3 },
-  { length: 460, curve: 2.2 },
+  { length: 260, curve: 2.2 },
+  { length: 200, curve: 4.8 },
   { length: 300 },
   // 1020: dual carriageway.
   { length: 160, lanes: 6 },
@@ -14,9 +15,11 @@ const ROAD: readonly RoadSection[] = [
   { length: 130, lanes: 6 },
   { length: 180, lanes: 3 },
   // 2210
-  { length: 360, curve: 2.7 },
+  { length: 160, curve: 2.7 },
+  { length: 200, curve: 5 },
   { length: 160 },
-  { length: 340, curve: -2.9 },
+  { length: 140, curve: -2.9 },
+  { length: 200, curve: -5 },
   { length: 130, slope: 6 },
   { length: 130, slope: -6 },
   { length: 190 },

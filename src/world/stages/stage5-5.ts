@@ -10,15 +10,15 @@ const ROAD: readonly RoadSection[] = [
   { length: 90, slope: 14 },
   { length: 100, slope: -14 },
   // 740
-  { length: 180, curve: 3.4 },
+  { length: 180, curve: 4.6 },
   { length: 80 },
   { length: 160, curve: -2.8 },
   { length: 160, curve: 2.8 },
   { length: 200 },
   // 1520: the tightest pair in the game. Lift off or brake.
-  { length: 150, curve: -3.8 },
+  { length: 150, curve: -5.4 },
   { length: 70 },
-  { length: 150, curve: 3.6 },
+  { length: 150, curve: 5.2 },
   { length: 100, slope: 18 },
   { length: 150, slope: -16, curve: -2.6 },
   { length: 90, curve: -2.6 },
@@ -26,7 +26,7 @@ const ROAD: readonly RoadSection[] = [
   // 2370
   { length: 150, curve: 3.4 },
   { length: 60 },
-  { length: 160, curve: -3.6 },
+  { length: 160, curve: -5 },
   { length: 100, slope: 16 },
   { length: 110, slope: -16 },
   { length: 170, curve: 3 },

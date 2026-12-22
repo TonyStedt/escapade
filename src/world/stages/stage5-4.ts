@@ -17,10 +17,10 @@ const ROAD: readonly RoadSection[] = [
   // 2140: a flyover.
   { length: 120, lanes: 6, slope: 8 },
   { length: 130, lanes: 6, slope: -8 },
-  { length: 360, lanes: 6, curve: 2.5 },
+  { length: 360, lanes: 6, curve: 5 },
   { length: 160, lanes: 6 },
   // 2910
-  { length: 320, lanes: 6, curve: -2.7 },
+  { length: 320, lanes: 6, curve: -5.2 },
   { length: 180, lanes: 6 },
   { length: 120, lanes: 4 },
 ];

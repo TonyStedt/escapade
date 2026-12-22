@@ -1,9 +1,10 @@
 import type { StageDef } from './types';
 
 /**
- * 2-1 Stone Arches. The easy second stage: green country, wide bends, and three
- * rows of arches that turn the road into a tunnel. The arches' feet stand close
- * to the road (about 53 u from the rumble strip), so running wide there hurts.
+ * 2-1 Stone Arches. The easy second stage: green country, wide bends (only
+ * one needs a lift), and three rows of arches that turn the road into a tunnel.
+ * The arches' feet stand close to the road (about 53 u from the rumble strip), so
+ * running wide there hurts.
  */
 export const STAGE_2_1: StageDef = {
   id: '2-1',
@@ -42,7 +43,7 @@ export const STAGE_2_1: StageDef = {
     { length: 120 },
     { length: 360, curve: 1.2 },
     { length: 120 },
-    { length: 260, curve: -2, slope: 6 },
+    { length: 260, curve: -4.6, slope: 6 },
     { length: 120, slope: -9 },
     { length: 220, curve: 2 },
     // Third row, over a rise.
@@ -67,7 +68,9 @@ export const STAGE_2_1: StageDef = {
     { what: 'arch', at: 1530, to: 1890, every: 30, side: 'median', gap: 0 },
     { what: ['tree', 'treeSmall'], at: 1530, to: 1900, every: 18, side: 0, gap: 300, spread: 200 },
     { what: ['bush', 'treeSmall'], at: 1920, to: 2030, every: 12, side: 0, gap: 90, spread: 120 },
-    { what: 'arrow', at: 2040, to: 2270, every: 32, side: 1, gap: 60, flip: true },
+    // A pair of boards ahead of the one bend that can't be taken flat out.
+    { what: 'arrow', at: 1920, side: 0, gap: 60, flip: true },
+    { what: 'arrow', at: 2040, to: 2270, every: 18, side: 1, gap: 60, flip: true },
     { what: 'wall', at: 2040, to: 2280, every: 6, side: -1, gap: 190 },
     { what: 'sheep', at: 2050, to: 2400, every: 10, side: -1, gap: 340, spread: 300 },
     { what: ['tree', 'bush', 'treeSmall'], at: 2060, to: 2400, every: 16, side: 1, gap: 180, spread: 240 },

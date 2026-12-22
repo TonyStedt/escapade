@@ -13,7 +13,8 @@ const ROAD: readonly RoadSection[] = [
   { length: 100, slope: 11 },
   { length: 100, slope: -11 },
   // 1530
-  { length: 300, curve: 2.2 },
+  { length: 100, curve: 2.2 },
+  { length: 200, curve: 4.6 },
   { length: 160 },
   { length: 280, curve: -2.2 },
   // 2270
@@ -21,7 +22,7 @@ const ROAD: readonly RoadSection[] = [
   { length: 260, lanes: 4, curve: 1.5 },
   { length: 160, lanes: 3 },
   // 2890
-  { length: 240, curve: -2 },
+  { length: 240, curve: -4.8 },
   { length: 100, slope: 8 },
   { length: 110, slope: -8 },
   { length: 160 },

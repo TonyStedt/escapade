@@ -6,7 +6,7 @@ const ROAD: readonly RoadSection[] = [
   { length: 220, lanes: 3 },
   { length: 260 },
   // 480
-  { length: 240, curve: -2.2 },
+  { length: 240, curve: -4.6 },
   { length: 100 },
   { length: 110, slope: 14 },
   { length: 120, slope: -14 },
@@ -16,14 +16,14 @@ const ROAD: readonly RoadSection[] = [
   // 1570
   { length: 180, curve: 2.2 },
   { length: 60 },
-  { length: 180, curve: -2.8 },
+  { length: 180, curve: -4.8 },
   { length: 120, slope: 10 },
   { length: 130, slope: -10 },
   // 2240
   { length: 240 },
   { length: 200, curve: -2.4 },
   { length: 70 },
-  { length: 180, curve: 2.6 },
+  { length: 180, curve: 4.8 },
   { length: 190 },
 ];
 

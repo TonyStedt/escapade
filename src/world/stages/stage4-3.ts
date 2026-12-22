@@ -9,7 +9,8 @@ const ROAD: readonly RoadSection[] = [
   { length: 130, slope: 10 },
   { length: 140, slope: -10 },
   // 1030
-  { length: 440, curve: -2.2 },
+  { length: 240, curve: -2.2 },
+  { length: 200, curve: -4.6 },
   { length: 140 },
   // 1610: past the farm.
   { length: 300, lanes: 4 },
@@ -18,14 +19,15 @@ const ROAD: readonly RoadSection[] = [
   { length: 120, slope: 12 },
   { length: 130, slope: -12 },
   // 2580
-  { length: 320, curve: -2.6 },
+  { length: 120, curve: -2.6 },
+  { length: 200, curve: -4.8 },
   { length: 90 },
-  { length: 220, curve: 2.2 },
+  { length: 220, curve: 4.6 },
   { length: 180 },
 ];
 
 /**
- * 4-3 Golden Fields. Long, fast bends that can just be held flat out, between
+ * 4-3 Golden Fields. Long, fast bends that tighten towards the end, between
  * walls of tall grain. The grain is soft, but it hides how the road goes on.
  */
 export const STAGE_4_3: StageDef = {

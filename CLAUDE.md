@@ -68,8 +68,13 @@ music select, start sequence, course map, high scores) is next.
 - A section with `median` is a dual carriageway.
 - A stage lists its road, scenery, `endScenery`, `horizon` and the `colors` that differ from 1-1.
   Register it in `src/world/stages/index.ts`; the fork signs take the names from there. Aim for a
-  clean run about 10 s under the time limit. `sign` splits a long name for the fork signs.
-- `arrows(ROAD, gap)` in `src/world/stages/build.ts` places the bend arrows from the road data.
+  careful run 4-10 s under the time limit, and about 30 s left at the goal. `sign` splits a long name
+  for the fork signs.
+- From level 2 on, every stage has bends that can't be taken flat out (curve 4.4 to 5.4, 160 m or
+  longer), more and tighter towards level 5. Warning boards stand about 110 m before them. Driving a
+  route at full throttle should run out of time (it does on 15 of the 16).
+- `arrows(ROAD, gap)` in `src/world/stages/build.ts` places the bend arrows from the road data, warnings
+  included. Levels 2 and 3 place theirs by hand.
 
 ## Goals and endings
 

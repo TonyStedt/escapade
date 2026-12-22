@@ -7,7 +7,7 @@ const ROAD: readonly RoadSection[] = [
   // Into town.
   { length: 160, curve: 2.8 },
   { length: 70 },
-  { length: 160, curve: -3 },
+  { length: 160, curve: -5.2 },
   { length: 100, slope: 14 },
   { length: 110, slope: -14 },
   { length: 200, curve: 2.4 },
@@ -16,15 +16,15 @@ const ROAD: readonly RoadSection[] = [
   { length: 220, curve: -2 },
   { length: 80 },
   // 1640: the old streets.
-  { length: 150, curve: 3.3 },
+  { length: 150, curve: 5.4 },
   { length: 60 },
-  { length: 150, curve: -3.3 },
+  { length: 150, curve: -5.4 },
   { length: 110, slope: 18 },
   { length: 160, slope: -16, curve: -2.4 },
   { length: 100, curve: -2.4 },
   // 2370: second promenade.
   { length: 370 },
-  { length: 170, curve: 3.1 },
+  { length: 170, curve: 5.2 },
   { length: 60 },
   { length: 170, curve: -3.1 },
   { length: 90, slope: 12 },

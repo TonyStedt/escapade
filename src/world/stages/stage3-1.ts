@@ -1,9 +1,9 @@
 import type { StageDef } from './types';
 
 /**
- * 3-1 Dune Sea. Fast and open: very long bends that can be held flat out, and
- * a dual carriageway through the middle of the stage. Hardly anything close to
- * the road, so mistakes are cheap.
+ * 3-1 Dune Sea. Fast and open: very long bends that can be held flat out until
+ * the last two, and a dual carriageway through the middle of the stage. Hardly
+ * anything close to the road, so mistakes are cheap.
  */
 export const STAGE_3_1: StageDef = {
   id: '3-1',
@@ -42,10 +42,12 @@ export const STAGE_3_1: StageDef = {
     { length: 160, lanes: 6, median: 260 },
     { length: 130, lanes: 6 },
     { length: 180, lanes: 3 },
-    { length: 440, curve: 1.9 },
+    { length: 230, curve: 1.9 },
+    // It tightens.
+    { length: 210, curve: 4.4 },
     { length: 110, slope: 12 },
     { length: 130, slope: -12 },
-    { length: 260, curve: -1.8 },
+    { length: 260, curve: -4.4 },
     { length: 160 },
   ],
   scenery: [
@@ -58,9 +60,13 @@ export const STAGE_3_1: StageDef = {
     { what: ['cactusSmall', 'deadBush', 'cactus'], at: 1100, to: 2120, every: 24, side: 0, gap: 110, spread: 380 },
     { what: 'dune', at: 1100, to: 2300, every: 44, side: 0, gap: 440, spread: 400 },
     { what: 'arrow', at: 1430, to: 1810, every: 48, side: 1, gap: 70, flip: true },
-    { what: 'arrow', at: 2300, to: 2720, every: 44, side: -1, gap: 70, flip: false },
+    { what: 'arrow', at: 2300, to: 2520, every: 44, side: -1, gap: 70, flip: false },
+    // Warnings ahead of the two tight bends.
+    { what: 'arrow', at: 2432, side: -1, gap: 85, flip: false },
+    { what: 'arrow', at: 2880, side: 0, gap: 70, flip: true },
+    { what: 'arrow', at: 2530, to: 2735, every: 18, side: -1, gap: 70, flip: false },
     { what: ['cactus', 'deadBush', 'cactusSmall'], at: 2140, to: 3390, every: 18, side: 0, gap: 120, spread: 420 },
     { what: 'dune', at: 2320, to: 3390, every: 42, side: 0, gap: 430, spread: 420 },
-    { what: 'arrow', at: 2990, to: 3230, every: 40, side: 1, gap: 70, flip: true },
+    { what: 'arrow', at: 2990, to: 3230, every: 18, side: 1, gap: 70, flip: true },
   ],
 };
