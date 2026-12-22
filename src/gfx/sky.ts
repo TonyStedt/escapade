@@ -26,7 +26,9 @@ const CLOUD_GAP = 18;
 const CLOUDS = paintClouds();
 
 /** What stands on the horizon. All share the colours hillFar, hillNear and hillCap. */
-export type HorizonName = 'hills' | 'mesas' | 'dunes' | 'peaks' | 'cloudtops';
+export type HorizonName =
+  | 'hills' | 'mesas' | 'dunes' | 'peaks' | 'cloudtops'
+  | 'scrub' | 'temples' | 'plain' | 'harbor' | 'vineyards' | 'ranges' | 'downs' | 'skyline' | 'forest';
 
 /**
  * @param heading direction of view in radians
@@ -117,6 +119,39 @@ function peakHeights(seed: number, high: number): (x: number) => number {
     );
 }
 
+/** Things standing on a range at scattered places: `shape` gives the height at an offset from the middle. */
+function dotted(seed: number, gap: readonly [number, number], half: number, shape: (dx: number, size: number) => number): (x: number) => number {
+  const heights = new Float64Array(PANORAMA);
+  const rng = new Rng(seed);
+  for (let at = half + 4; at < PANORAMA - half - 4; at += rng.range(gap[0], gap[1])) {
+    const size = 0.7 + rng.next() * 0.6;
+    for (let dx = -half; dx <= half; dx++) heights[at + dx] = Math.max(heights[at + dx], shape(dx, size));
+  }
+  return (x) => heights[x];
+}
+
+/** Blocks of buildings of random height. */
+function cityHeights(seed: number, low: number, high: number): (x: number) => number {
+  const heights = new Float64Array(PANORAMA);
+  const rng = new Rng(seed);
+  for (let x = 0; x < PANORAMA; ) {
+    const width = rng.range(7, 19);
+    const tall = 0.4 + 0.6 * Math.abs(Math.sin((x / PANORAMA) * Math.PI * 4));
+    heights.fill(low + (rng.range(0, high - low) * tall), x, x + width);
+    x += width;
+  }
+  return (x) => heights[x];
+}
+
+const rolling = (x: number) => 7 + wave(x, 4, 1) * 4 + wave(x, 9, 3) * 2;
+const cypresses = dotted(4, [9, 46], 1, (dx, size) => (dx ? 5 : 8) * size);
+/** Columns with a roof on top. */
+const temples = dotted(11, [70, 170], 9, (dx) => (Math.abs(dx) > 7 ? 1 : 9 - Math.abs(dx) * 0.4));
+const clumps = dotted(7, [12, 70], 5, (dx, size) => Math.sqrt(26 - dx * dx) * size);
+const houses = dotted(9, [7, 20], 3, (_, size) => 5 * size);
+const firs = (x: number) => 9 + wave(x, 5, 0) * 3 + (3 - Math.abs((x % 7) - 3)) * 1.4 + ((x * 11) % 5) * 0.4;
+const lowPeaks = peakHeights(17, 15);
+
 const farPeaks = peakHeights(5, 36);
 const peakHeightsLow = peakHeights(12, 27);
 const HORIZONS: Record<HorizonName, Sprite> = {
@@ -138,4 +173,19 @@ const HORIZONS: Record<HorizonName, Sprite> = {
     (x) => 3 + Math.abs(wave(x, 13, 0)) * 5 + Math.abs(wave(x, 31, 2)) * 3,
     (x) => 14 + ((x * 5) % 5),
   ),
+  scrub: paintRanges(18, mesaHeights(21, 6, 15), (x) => 2 + wave(x, 7, 0) * 1.5 + clumps(x) * 0.4),
+  temples: paintRanges(26, (x) => rolling(x) + 4 + temples(x), (x) => 3 + wave(x, 6, 2) * 2 + cypresses(x)),
+  plain: paintRanges(12, (x) => 4 + wave(x, 3, 0) + clumps(x), (x) => 1.5 + wave(x, 5, 1) * 0.6),
+  // White houses on the slopes above the bay.
+  harbor: paintRanges(
+    30,
+    (x) => 12 + wave(x, 3, 0) * 7 + houses(x),
+    (x) => 3 + wave(x, 5, 1) * 2,
+    (x) => (houses(x) ? 12 + wave(x, 3, 0) * 7 : 99),
+  ),
+  vineyards: paintRanges(24, (x) => rolling(x) + 5 + cypresses((x + 300) % PANORAMA), (x) => 3 + wave(x, 5, 2) * 2 + cypresses(x)),
+  ranges: paintRanges(16, lowPeaks, (x) => 1 + Math.abs(wave(x, 7, 0)) * 1.5),
+  downs: paintRanges(30, (x) => 15 + wave(x, 5, 0) * 7 + wave(x, 8, 2) * 5, (x) => 7 + wave(x, 6, 1) * 4 + wave(x, 11, 0) * 2),
+  skyline: paintRanges(40, cityHeights(4, 8, 38), cityHeights(13, 3, 16)),
+  forest: paintRanges(34, peakHeights(23, 33), firs, (x) => 23 + ((x * 5) % 5)),
 };

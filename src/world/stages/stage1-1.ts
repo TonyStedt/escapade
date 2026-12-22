@@ -10,7 +10,7 @@ export const STAGE_1_1: StageDef = {
   name: 'Palm Shore',
   sea: { side: -1, from: 780 },
   horizon: 'hills',
-  forkScenery: ['palm', 'palmShort'],
+  endScenery: ['palm', 'palmShort'],
   road: [
     // Start line and a long run-up to get through the gears.
     { length: 420, lanes: 3 },

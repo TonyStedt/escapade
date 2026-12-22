@@ -69,6 +69,34 @@ export const FORK = {
   checkpoint: 30,
 } as const;
 
+/** The end of a run: the road past the finish line, and how the car is parked. Lengths in metres. */
+export const FINISH = {
+  /** Follows the last stage's own road. Long enough that its end is never seen. */
+  road: [
+    { length: 60 },
+    { length: 890, lanes: 4 },
+  ],
+  /** The finish line, from the start of that road. */
+  goal: 130,
+  /** The car stops this far past the line. */
+  stop: 100,
+  /** Speed lost per frame while the car brakes by itself, in km/h. */
+  braking: 2.1,
+  /** The crowd stands from the line to this far past it, one group every so often. */
+  crowd: { to: 290, every: 4.7, gap: 62 },
+  /** Within this distance of the line the car can no longer stray far off the road. */
+  funnel: 120,
+  /** No new traffic in the last part before the line. */
+  clear: 270,
+
+  /** The bonus is counted once the car is slower than this, in km/h, by so many tenths of a second per frame. */
+  countBelow: 200,
+  countStep: 3,
+  /** For the scene, the camera moves right by `pan` u to make room beside the car. */
+  pan: 70,
+  panFrames: 50,
+} as const;
+
 /** Player car. Speeds are in km/h, rates are per 60 Hz frame. */
 export const CAR = {
   /** Top speed by gear. The original's cap is 293-294 in HIGH; LOW follows from its gear ratio. */
@@ -197,6 +225,8 @@ export const TRAFFIC = {
   patience: 100,
   accel: 0.5,
   brake: 1.6,
+  /** Acceleration when clearing the road after the finish. */
+  leaving: 3,
   /** A vehicle held up behind the player this long is taken away. */
   maxWait: 240,
 

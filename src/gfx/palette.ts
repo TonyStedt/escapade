@@ -84,6 +84,7 @@ export const COLORS = {
   snowShade: '#b8cce4',
   sand: '#f8e4a8',
   lampShade: '#a81c14',
+  grape: '#7840a8',
 
   // People out of the car.
   jeans: '#3858a8',

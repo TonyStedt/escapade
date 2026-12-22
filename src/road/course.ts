@@ -1,4 +1,4 @@
-import { FORK, ROAD, UNITS_PER_M } from '../core/config';
+import { FINISH, FORK, ROAD, UNITS_PER_M } from '../core/config';
 import type { RoadSection, StageDef } from '../world/stages/types';
 
 /** Edge line to the outer edge of the rumble strip, in u. */
@@ -15,10 +15,12 @@ const BEHIND = 10;
 export interface Leg {
   readonly stage: StageDef;
   readonly start: number;
-  /** Where the stage's own road ends and the approach to the fork begins. */
+  /** Where the stage's own road ends and the approach to the fork or the goal begins. */
   readonly tail: number;
   /** Where the road splits, or Infinity if the stage has no fork. */
   readonly fork: number;
+  /** The finish line, or Infinity if the stage has a fork. */
+  readonly goal: number;
   /** Where the next stage begins. */
   readonly end: number;
   chosen: boolean;
@@ -57,11 +59,11 @@ export class Course {
     return this.segments.length * ROAD.segment;
   }
 
-  /** Append a stage, with the approach to its fork and both roads after it. */
+  /** Append a stage, followed by its fork and both roads after it, or by the finish. */
   add(stage: StageDef, forks: boolean): Leg {
     const start = this.end;
     const own = compile(stage.road);
-    const approach = forks ? compile(FORK.approach, lastLanes(stage.road)) : [];
+    const approach = compile(forks ? FORK.approach : FINISH.road, lastLanes(stage.road));
     const tail = start + own.length * ROAD.segment;
     const fork = forks ? tail + approach.length * ROAD.segment : Infinity;
     const leg: Leg = {
@@ -69,14 +71,15 @@ export class Course {
       start,
       tail,
       fork,
-      end: forks ? fork + BRANCH.curves.length * ROAD.segment : tail,
+      goal: forks ? Infinity : tail + FINISH.goal * UNITS_PER_M,
+      end: tail + (approach.length + (forks ? BRANCH.curves.length : 0)) * ROAD.segment,
       chosen: false,
     };
     const merged = Math.round((FORK.merged * UNITS_PER_M) / ROAD.segment);
     own.forEach((s) => this.segments.push({ leg, ...s }));
     approach.forEach((s, i) => {
       // The last stretch is already two roads, side by side without a gap.
-      const split = i >= approach.length - merged;
+      const split = forks && i >= approach.length - merged;
       this.segments.push(split ? { leg, ...s, ...pair(s.edge, 0, 0) } : { leg, ...s });
     });
     if (forks) {
@@ -176,6 +179,8 @@ export class Course {
   /** How far left and right a car may stray. After a fork it can't cross to the other road. */
   limitsAt(z: number, stray: number): [min: number, max: number] {
     const { leg } = this.at(z);
+    // The crowd stands close to the road at the finish.
+    stray *= Math.max(0.05, Math.min(1, (leg.goal - z) / (FINISH.funnel * UNITS_PER_M)));
     const min = this.outerAt(z, -1) - VERGE - stray;
     const max = this.outerAt(z, 1) + VERGE + stray;
     const [a, b] = [this.firstRoad(z), this.secondRoad(z)];

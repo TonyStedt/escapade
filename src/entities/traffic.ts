@@ -68,6 +68,17 @@ export class Traffic {
     return { overtakes };
   }
 
+  /** Clear the road once the player has finished: everyone ahead drives off, and nobody follows. */
+  leave(player: Player): void {
+    for (let i = this.vehicles.length - 1; i >= 0; i--) {
+      const v = this.vehicles[i];
+      v.speed = approach(v.speed, CAR.topSpeed.high, TRAFFIC.leaving);
+      v.z += v.speed * CAR.distancePerKmh;
+      v.x = approach(v.x, v.lane, TRAFFIC.laneRate);
+      if (v.z < player.distance || v.z >= this.course.end) this.vehicles.splice(i, 1);
+    }
+  }
+
   /** Take away vehicles that are far off, stuck, or coming back into view on a full road. */
   private remove(player: Player, limit: number): void {
     let room = limit - this.vehicles.filter((v) => v.inView).length;

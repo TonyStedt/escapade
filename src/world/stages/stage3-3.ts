@@ -10,7 +10,7 @@ export const STAGE_3_3: StageDef = {
   // The "sea" is cloud.
   sea: { side: 0, from: 700 },
   horizon: 'cloudtops',
-  forkScenery: ['firSnow', 'cragSmall', 'firSnow'],
+  endScenery: ['firSnow', 'cragSmall', 'firSnow'],
   colors: {
     sky0: '#1838a0',
     sky1: '#2850b8',

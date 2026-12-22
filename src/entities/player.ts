@@ -221,7 +221,8 @@ export class Player {
     this.tilt = seen > TILT_SLOPE ? 1 : seen < -TILT_SLOPE ? -1 : 0;
   }
 
-  draw(fb: Framebuffer): void {
+  /** @param cx screen column of the car, when the camera isn't right behind it */
+  draw(fb: Framebuffer, cx: number = SCREEN_W / 2): void {
     // Wheels: swap the tread colours faster as the car speeds up.
     const roll = Math.floor(this.distance / 60) % 2;
     fb.palette[C.treadA] = TREAD[roll];
@@ -236,7 +237,6 @@ export class Player {
     const turn = this.speed < 1 ? 0 : Math.sign(this.steer) * (lean > 0.75 ? MAX_TURN : lean > 0.25 ? 1 : 0);
     const gust = this.speed > 40 ? (this.frame >> 3) & 1 : 0;
 
-    let cx = SCREEN_W / 2;
     let bump = 0;
     if (this.offRoad && this.speed > 10) {
       // Rough ground: shake, harder with all wheels off.

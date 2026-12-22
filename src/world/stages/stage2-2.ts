@@ -8,7 +8,7 @@ export const STAGE_2_2: StageDef = {
   id: '2-2',
   name: 'Red Gorge',
   horizon: 'mesas',
-  forkScenery: ['cliffLow', 'boulder', 'deadBush'],
+  endScenery: ['cliffLow', 'boulder', 'deadBush'],
   colors: {
     sky0: '#3878d0',
     sky1: '#5090d8',

@@ -8,7 +8,7 @@ export const STAGE_3_2: StageDef = {
   id: '3-2',
   name: 'High Pastures',
   horizon: 'peaks',
-  forkScenery: ['fir', 'firSmall', 'flowers'],
+  endScenery: ['fir', 'firSmall', 'flowers'],
   colors: {
     sky0: '#1050c0',
     sky1: '#2068d0',

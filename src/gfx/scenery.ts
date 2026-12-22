@@ -1,10 +1,13 @@
 import { Rng } from '../core/rng';
 import { Bitmap, type Point, type Sprite } from './bitmap';
 import { C } from './palette';
+import * as late from './scenery45';
 
 /** Roadside objects, all our own designs. Painted once at startup. */
 export interface SceneryDef {
   sprite: Sprite;
+  /** For moving things: frames to alternate between, including `sprite`. */
+  frames?: readonly Sprite[];
   /** Size on the road: u per sprite pixel. For comparison, the car is 84 u wide. */
   size: number;
   /** Half the width that can be hit, in u, around the foot. 0 = drive straight through. */
@@ -545,6 +548,11 @@ function paintBarrier(): Sprite {
   return b.finish();
 }
 
+const crowd = (seed: number) => {
+  const frames = [late.paintCrowd(seed, 0), late.paintCrowd(seed, 1)];
+  return { sprite: frames[0], frames, size: 1.25, hit: 0 };
+};
+
 const defs = {
   palm: { sprite: paintPalm(120, 150, 14, 3), size: 1.9, hit: 14, mirror: true },
   palmShort: { sprite: paintPalm(110, 100, -9, 11), size: 1.7, hit: 14, mirror: true },
@@ -594,6 +602,65 @@ const defs = {
   pole: { sprite: paintPole(), size: 1.8, hit: 5 },
   barrier: { sprite: paintBarrier(), size: 1.9, hit: 92 },
   billboardPass: { sprite: paintBillboard(['CLOUD', 'PASS'], C.ink, C.white, C.snow), size: 1.7, hit: 95 },
+
+  deadTree: { sprite: late.paintDeadTree(), size: 2.1, hit: 16, mirror: true },
+  scrub: { sprite: late.paintBlades(46, 26, 5, [C.trunkDark, C.thatchDark, C.thatch]), size: 1.5, hit: 0 },
+  windpump: { sprite: late.paintWindpump(), size: 2.4, hit: 50 },
+  wireFence: { sprite: late.paintWireFence(), size: 1.8, hit: 0 },
+  billboardBack: { sprite: paintBillboard(['BACK', 'COUNTRY'], C.woodDark, C.paintYellow, C.thatchDark), size: 1.7, hit: 95 },
+
+  column: { sprite: late.paintColumn(140, false), size: 2.1, hit: 34 },
+  columnBroken: { sprite: late.paintColumn(64, true), size: 2.1, hit: 34 },
+  temple: { sprite: late.paintTemple(), size: 2.9, hit: 260 },
+  ruin: { sprite: late.paintRuin(), size: 2.2, hit: 140 },
+  cypress: { sprite: late.paintCypress(), size: 2.2, hit: 16 },
+  billboardCity: { sprite: paintBillboard(['ANCIENT', 'CITY'], C.stoneDark, C.white, C.stone), size: 1.7, hit: 95 },
+
+  grain: { sprite: late.paintGrain(), size: 2, hit: 0 },
+  bale: { sprite: late.paintBale(), size: 1.8, hit: 46 },
+  barn: { sprite: late.paintBarn(), size: 2.6, hit: 230 },
+  scarecrow: { sprite: late.paintScarecrow(), size: 1.8, hit: 12 },
+  billboardFields: { sprite: paintBillboard(['GOLDEN', 'FIELDS'], C.leafDark, C.paintYellow, C.thatch), size: 1.7, hit: 95 },
+
+  houseBlue: { sprite: late.paintTownHouse(118, C.paintBlue, C.cliff, true), size: 2.1, hit: 112 },
+  houseRed: { sprite: late.paintTownHouse(152, C.paintRed, C.cliffLight, false), size: 2.1, hit: 112 },
+  houseGreen: { sprite: late.paintTownHouse(118, C.pine, C.cliff, false), size: 2.1, hit: 112 },
+  bellTower: { sprite: late.paintBellTower(), size: 2.3, hit: 62 },
+  fishingBoat: { sprite: late.paintFishingBoat(), size: 2.2, hit: 0 },
+  lamp: { sprite: late.paintLamp(), size: 1.8, hit: 8 },
+  bougainvillea: { sprite: paintBush(C.dress), size: 1.7, hit: 0 },
+  billboardHarbor: { sprite: paintBillboard(['HARBOR', 'TOWN'], C.paintBlue, C.white), size: 1.7, hit: 95 },
+
+  vines: { sprite: late.paintVines(), size: 1.9, hit: 0 },
+  farmhouse: { sprite: late.paintFarmhouse(), size: 2.5, hit: 205 },
+  barrels: { sprite: late.paintBarrels(), size: 1.6, hit: 50 },
+  billboardWine: { sprite: paintBillboard(['WINE', 'COUNTRY'], C.grape, C.white, C.leaf), size: 1.7, hit: 95 },
+
+  saltMound: { sprite: late.paintSaltMound(), size: 1.9, hit: 0 },
+  spire: { sprite: late.paintSpire(), size: 2.6, hit: 60 },
+  skull: { sprite: late.paintSkull(), size: 1.4, hit: 0 },
+  billboardSalt: { sprite: paintBillboard(['SALT', 'FLATS'], C.paintTeal, C.white, C.white), size: 1.7, hit: 95 },
+
+  standingStone: { sprite: late.paintStandingStone(), size: 1.9, hit: 32 },
+  heather: { sprite: late.paintBlades(48, 26, 9, [C.leafDark, C.grape, C.leaf]), size: 1.5, hit: 0 },
+  billboardHills: { sprite: paintBillboard(['LONELY', 'HILLS'], C.pine, C.white, C.leaf), size: 1.7, hit: 95 },
+
+  highLamp: { sprite: late.paintHighLamp(), size: 2.6, hit: 10, mirror: true },
+  rail: { sprite: late.paintRail(), size: 1.9, hit: 96 },
+  officeBlue: { sprite: late.paintOffice(106, 176, C.blueBase, C.blueDark, 2), size: 3, hit: 158 },
+  officePale: { sprite: late.paintOffice(126, 128, C.pearlBase, C.pearlDark, 5), size: 3, hit: 188 },
+  officeBrown: { sprite: late.paintOffice(96, 210, C.cliff, C.cliffDark, 9), size: 3, hit: 144 },
+  highwaySign: { sprite: late.paintHighwaySign(), size: 3.4, hit: 16, legs: 478 },
+  billboardExpress: { sprite: paintBillboard(['EXPRESS', 'WAY'], C.ink, C.paintYellow, C.paintBlue), size: 1.7, hit: 95 },
+
+  reeds: { sprite: late.paintBlades(48, 40, 12, [C.leafDark, C.leaf, C.leafLight], C.woodDark), size: 1.6, hit: 0 },
+  boathouse: { sprite: late.paintBoathouse(), size: 2.2, hit: 130 },
+  billboardLake: { sprite: paintBillboard(['LAKE', 'ROAD'], C.pineDark, C.white, C.paintBlue), size: 1.7, hit: 95 },
+
+  goal: { sprite: late.paintGoal(), size: 2.35, hit: 16, legs: 312 },
+  crowdA: crowd(3),
+  crowdB: crowd(8),
+  crowdC: crowd(15),
 } as const satisfies Record<string, SceneryDef>;
 
 export type SceneryName = keyof typeof defs;

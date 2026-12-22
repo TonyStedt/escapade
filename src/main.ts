@@ -11,9 +11,10 @@ if (!canvas) throw new Error('Missing #screen canvas');
 const display = new Display(canvas);
 const fb = new Framebuffer();
 const input = new Input();
-// In dev builds, ?stage=2-1 starts at that stage.
-const wanted = import.meta.env.DEV ? new URLSearchParams(location.search).get('stage') : null;
-const game = new Game(input, wanted ? findStage(wanted) : undefined);
+// In dev builds, ?stage=2-1 starts at that stage, and ?goal=c just before that goal.
+const options = new URLSearchParams(import.meta.env.DEV ? location.search : '');
+const goal = 'abcde'.indexOf(options.get('goal')?.toLowerCase() || '-') + 1;
+const game = new Game(input, findStage(goal ? `5-${goal}` : (options.get('stage') ?? '')), goal > 0);
 
 startLoop({
   update: () => {

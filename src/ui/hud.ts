@@ -20,6 +20,8 @@ export interface HudState {
   stage: number;
   /** Forks taken so far: false = left, true = right. */
   route: readonly boolean[];
+  /** Past the finish: only what is along the top. */
+  finished: boolean;
 }
 
 const REV_STEPS = 20;
@@ -37,6 +39,7 @@ export function drawHud(fb: Framebuffer, s: HudState): void {
   fb.text('LAP', 236, 8, C.yellow);
   fb.textRight(formatLap(s.lap), SCREEN_W - 8, 18, C.white);
 
+  if (s.finished) return;
   drawRevs(fb, 8, 186, s.revs);
   fb.text(pad(s.speed, 3, ' '), 8, 200, C.white, 2);
   fb.text('KM/H', 60, 207, C.yellow);
@@ -52,6 +55,18 @@ export function drawHud(fb: Framebuffer, s: HudState): void {
 export function drawExtendPlay(fb: Framebuffer, lastLap: number, frame: number): void {
   if (frame % 16 < 11) fb.textCentered('EXTEND PLAY!', 64, C.yellow, 2);
   fb.textCentered(`STAGE TIME ${formatLap(lastLap)}`, 88, C.white);
+}
+
+/** Past the finish line, while the time left is turned into points. */
+export function drawGoal(fb: Framebuffer, bonus: number, frame: number): void {
+  fb.textCentered('GOAL!', 44, frame % 16 < 11 ? C.yellow : C.white, 3);
+  fb.textCentered(`TIME BONUS ${pad(bonus, 8, ' ')}`, 78, C.white);
+}
+
+/** After the ending. */
+export function drawResult(fb: Framebuffer, total: number, frame: number): void {
+  fb.textCentered(`TOTAL TIME ${formatLap(total)}`, 34, C.white);
+  if (frame % 60 < 40) fb.textCentered('PRESS ENTER', 47, C.yellow);
 }
 
 /** Rev counter: 20 steps, rising in height. */

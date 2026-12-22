@@ -7,6 +7,8 @@ export const SCORES = {
   driving: [0, 10, 20, 30, 40, 50, 60, 80, 110, 150, 200, 260, 330, 410, 500, 600, 710, 830, 960],
   stepKmh: 16,
   overtake: 20_000,
+  /** At a goal, for every tenth of a second left on the clock. */
+  bonusPerTenth: 100_000,
 } as const;
 
 export function drivingScore(speed: number): number {

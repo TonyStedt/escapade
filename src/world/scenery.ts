@@ -1,7 +1,7 @@
-import { FORK, ROAD, UNITS_PER_M } from '../core/config';
+import { FINISH, FORK, ROAD, UNITS_PER_M } from '../core/config';
 import { Rng } from '../core/rng';
 import type { SceneSprite } from '../gfx/scene';
-import { SCENERY, type SceneryDef } from '../gfx/scenery';
+import { SCENERY, type SceneryDef, type SceneryName } from '../gfx/scenery';
 import { forkSign } from '../gfx/signs';
 import { type Course, type Leg, VERGE } from '../road/course';
 import type { RoadView } from '../road/road';
@@ -57,6 +57,7 @@ export class Scenery {
       }
     }
     if (leg.fork !== Infinity) this.addFork(leg, rng);
+    else this.addFinish(leg, rng);
     for (let i = leg.start / ROAD.segment; i < this.segments.length; i++) this.segments[i].sort((a, b) => a.z - b.z);
   }
 
@@ -68,7 +69,7 @@ export class Scenery {
     const nose = leg.fork + FORK.nose * UNITS_PER_M;
     this.put('nose', nose, 0);
 
-    const names = leg.stage.forkScenery;
+    const names = leg.stage.endScenery;
     const step = 22 * UNITS_PER_M;
     let n = 0;
     for (let z = leg.tail + step; z < leg.end - step; z += step) {
@@ -82,6 +83,27 @@ export class Scenery {
       const inner = z < leg.fork ? 0 : course.secondRoad(z) - course.edgeAt(z) - VERGE;
       if (inner > clear * 3 + 300) for (const side of [-1, 1]) this.put(name, z, side * (inner - clear));
       else if (inner > clear && z > nose + step / 2) this.put(name, z, 0);
+    }
+  }
+
+  /** The banner over the finish line, the crowd after it, and the stage's scenery behind them. */
+  private addFinish(leg: Leg, rng: Rng): void {
+    const { course } = this;
+    this.put('goal', leg.goal, 0);
+    const beside = (name: SceneryName, z: number, gap: number) => {
+      for (const side of [-1, 1]) this.put(name, z, course.outerAt(z, side) + side * (VERGE + gap));
+    };
+    const { to, every, gap } = FINISH.crowd;
+    for (let at = 6; at < to; at += every) {
+      beside(rng.pick(['crowdA', 'crowdB', 'crowdC'] as const), leg.goal + at * UNITS_PER_M, gap + rng.next() * 14);
+    }
+    const names = leg.stage.endScenery;
+    const step = 20 * UNITS_PER_M;
+    let n = 0;
+    for (let z = leg.tail + step; z < leg.end - step; z += step) {
+      const name = names[n++ % names.length];
+      const crowded = z > leg.goal - step && z < leg.goal + to * UNITS_PER_M;
+      beside(name, z, (crowded ? 190 : 70) + SCENERY[name].hit + rng.next() * 60);
     }
   }
 
@@ -126,13 +148,18 @@ export class Scenery {
     return null;
   }
 
-  /** Objects between two distances, as seen from the camera. */
-  sprites(road: RoadView, from: number, to: number): SceneSprite[] {
+  /**
+   * Objects between two distances, as seen from the camera.
+   * @param frame drives those that move
+   */
+  sprites(road: RoadView, from: number, to: number, frame: number): SceneSprite[] {
     const out: SceneSprite[] = [];
     for (const { def, z, x, flip } of this.between(from, to)) {
       const at = road.place(this.course, z, x);
       if (!at || at.scale * def.size * def.sprite.h < MIN_HEIGHT) continue;
-      out.push({ z, sprite: def.sprite, at, size: def.size, flip });
+      // Neighbours are out of step with each other.
+      const sprite = def.frames ? def.frames[((frame >> 4) + Math.round(z / 140)) % def.frames.length] : def.sprite;
+      out.push({ z, sprite, at, size: def.size, flip });
     }
     return out;
   }

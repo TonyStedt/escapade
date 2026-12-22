@@ -9,7 +9,7 @@ export const STAGE_2_1: StageDef = {
   id: '2-1',
   name: 'Stone Arches',
   horizon: 'hills',
-  forkScenery: ['tree', 'treeSmall', 'bush'],
+  endScenery: ['tree', 'treeSmall', 'bush'],
   colors: {
     sky0: '#2068d0',
     sky1: '#3880e0',

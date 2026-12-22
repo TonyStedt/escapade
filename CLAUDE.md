@@ -4,8 +4,8 @@ A faithful tribute to a classic 1986 sprite-scaling arcade driving game (referre
 "the original"). The full spec is in [SPEC-ESCAPADE.md](SPEC-ESCAPADE.md); read it before any phase
 of work. This file summarizes the conventions that apply to every change.
 
-**Status:** Phases 1-5 done (road engine, car handling, crashes, traffic, scoring, clock, forks,
-checkpoints, stages 1-1 to 3-3). Phase 6 is next. Until then a stage without a next one repeats.
+**Status:** Phases 1-6 done (road engine, car handling, crashes, traffic, scoring, clock, all 15
+stages with forks and checkpoints, five goals with endings). Phase 7 (audio) is next.
 
 ## Commands
 
@@ -65,14 +65,27 @@ checkpoints, stages 1-1 to 3-3). Phase 6 is next. Until then a stage without a n
 - The next stage starts at its checkpoint, a little after the fork. That adds its time (99 at most),
   even to a car coasting with a dead engine, and starts the colour fade (`src/gfx/backdrop.ts`).
 - A section with `median` is a dual carriageway.
-- A stage lists its road, scenery, `forkScenery`, `horizon` and the `colors` that differ from 1-1.
+- A stage lists its road, scenery, `endScenery`, `horizon` and the `colors` that differ from 1-1.
   Register it in `src/world/stages/index.ts`; the fork signs take the names from there. Aim for a
-  clean run about 10 s under the time limit.
+  clean run about 10 s under the time limit. `sign` splits a long name for the fork signs.
+- `arrows(ROAD, gap)` in `src/world/stages/build.ts` places the bend arrows from the road data.
+
+## Goals and endings
+
+- Level 5 stages end in `FINISH` (`src/core/config.ts`) instead of a fork: a goal banner, a crowd,
+  and enough road that its end is never seen. Traffic stops appearing shortly before the line.
+- Crossing the line sets `Run.finale` (`src/entities/finale.ts`) and `Run.phase` to `goal`, in
+  whatever state the car is: crashed, off the road or coasting. `Valet` then parks it, the time left
+  is counted into points, and the ending plays. Enter starts a new run once the scene is on.
+- An ending (`src/entities/endings.ts`) is a function of the frame number that puts people and props
+  beside the car, with no state of its own. Its people and props are painted in `src/gfx/cast.ts`.
+  Look at it with `?goal=a` to `?goal=e`.
 
 ## Scenery
 
 - Objects are defined in `SCENERY` (`src/gfx/scenery.ts`): sprite, `size` (u per sprite pixel) and
-  `hit` (half the solid width in u, 0 = drive through).
+  `hit` (half the solid width in u, 0 = drive through). The painters for levels 4 and 5 and the goals
+  are in `src/gfx/scenery45.ts`. `frames` animates an object.
 - Stages place them as rows in `scenery` (see `SceneryRow` in `src/world/stages/types.ts`). `gap` is
   measured from the outer edge of the rumble strip. Keep objects on the sand where there is sea.
 - Things that span the road (arches, signs) have `legs` and are placed with `side: 'median'`.
@@ -144,7 +157,7 @@ checkpoints, stages 1-1 to 3-3). Phase 6 is next. Until then a stage without a n
 ## Clock and phases
 
 - `Game` holds the current `Run` (`src/game.ts`). `Run.phase` is `driving`, then `coasting` once time is up (engine dead, steering and brakes still
-  work), then `over` when the car has stopped. Enter starts a new run.
+  work), then `over` when the car has stopped, or `goal` after the finish line. Enter starts a new run.
 
 ## Input
 
@@ -155,7 +168,7 @@ checkpoints, stages 1-1 to 3-3). Phase 6 is next. Until then a stage without a n
 ## Debugging
 
 - In dev builds, `window.game`, `window.fb` and `window.input` are available in the console.
-- `?stage=2-2` in the address starts at that stage (dev builds only).
+- `?stage=2-2` in the address starts at that stage, `?goal=c` just before that goal (dev builds only).
 
 ## Controls (current)
 

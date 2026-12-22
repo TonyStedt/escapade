@@ -14,9 +14,9 @@ export const MAX_TURN = 2;
 /**
  * @param turn negative = left, positive = right
  * @param tilt -1 = nose down, 0 = level, 1 = nose up
- * @param gust which of the two hair frames
+ * @param gust which of the two hair frames, or null with nobody in it
  */
-function paintCar(turn: number, tilt: number, gust: number): Sprite {
+function paintCar(turn: number, tilt: number, gust: number | null): Sprite {
   const b = new Bitmap(CAR_W, CAR_H);
   const t = Math.abs(turn);
   const mid = CAR_W / 2;
@@ -48,8 +48,13 @@ function paintCar(turn: number, tilt: number, gust: number): Sprite {
 
   // Cabin, seats and occupants. The driver always sits on the left.
   poly(C.carOutline, [cabin - 31, 16 + cabinY], [cabin + 31, 16 + cabinY], [cabin + 34, 23], [cabin - 34, 23]);
-  person(b, mx(cabin) - 14, cabinY, C.hairDark, 0);
-  person(b, mx(cabin) + 14, cabinY, C.hairFair, gust + 1);
+  if (gust !== null) {
+    person(b, mx(cabin) - 14, cabinY, C.hairDark, 0);
+    person(b, mx(cabin) + 14, cabinY, C.hairFair, gust + 1);
+  }
+  for (const x of [mx(cabin) - 14, mx(cabin) + 14]) {
+    b.poly([[x - 8, 17 + cabinY], [x + 8, 17 + cabinY], [x + 9, 23], [x - 9, 23]], C.carTrim);
+  }
 
   // Inside flank with an air intake.
   if (t > 0) {
@@ -113,9 +118,11 @@ function person(b: Bitmap, x: number, dy: number, hair: number, wind: number): v
     b.ellipse(x + 6, 9 + dy - w * 2, 4, 2.5, hair);
     b.ellipse(x - 5 - w, 12 + dy + w, 3, 3, hair);
   }
-  // Seat back.
-  b.poly([[x - 8, 17 + dy], [x + 8, 17 + dy], [x + 9, 23], [x - 9, 23]], C.carTrim);
 }
+
+const EMPTY = paintCar(0, 0, null);
+/** Parked, with nobody in it. */
+export const emptyCar = (): Sprite => EMPTY;
 
 /** Indexed [turn + MAX_TURN][tilt + 1][gust]. */
 const FRAMES: readonly (readonly (readonly Sprite[])[])[] = Array.from(

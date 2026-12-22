@@ -50,14 +50,16 @@ export interface StageDef {
   /** Position in the route tree, e.g. '1-1'. */
   id: string;
   name: string;
+  /** The name as written on fork signs, if it needs splitting. Up to two words of 8 letters. */
+  sign?: string;
   /**
-   * The stage's own road, from checkpoint to the approach to the fork. It must
+   * The stage's own road, from checkpoint to the approach to the fork or the goal. It must
    * start with 3 lanes, and start and end straight and level.
    */
   road: readonly RoadSection[];
   scenery: readonly SceneryRow[];
-  /** What lines the roads at the fork. */
-  forkScenery: readonly SceneryName[];
+  /** What lines the road at the end: at the fork, or around the goal. */
+  endScenery: readonly SceneryName[];
   /** Open water (or whatever `sea` colours show) on one side or both (0), this many u from the centre. */
   sea?: { side: -1 | 0 | 1; from: number };
   horizon: HorizonName;

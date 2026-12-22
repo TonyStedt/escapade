@@ -9,7 +9,7 @@ export const STAGE_3_1: StageDef = {
   id: '3-1',
   name: 'Dune Sea',
   horizon: 'dunes',
-  forkScenery: ['cactus', 'cactusSmall', 'dune'],
+  endScenery: ['cactus', 'cactusSmall', 'dune'],
   colors: {
     sky0: '#0888b8',
     sky1: '#20a0c8',

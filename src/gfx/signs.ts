@@ -9,7 +9,10 @@ const cache = new Map<string, SceneryDef>();
 export function forkSign(stage: string): SceneryDef {
   let def = cache.get(stage);
   if (!def) {
-    const names = ([-1, 1] as const).map((side) => nextStage(stage, side)?.name ?? '');
+    const names = ([-1, 1] as const).map((side) => {
+      const next = nextStage(stage, side);
+      return next?.sign ?? next?.name ?? '';
+    });
     def = paintForkSign(names[0], names[1]);
     cache.set(stage, def);
   }
