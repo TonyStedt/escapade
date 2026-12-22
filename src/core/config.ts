@@ -7,18 +7,29 @@ export const TILE = 8;
 export const FPS = 60;
 export const FRAME_MS = 1000 / FPS;
 
+/** Road units per metre. Stage data is written in metres. */
+export const UNITS_PER_M = 30;
+
 /**
- * Road geometry. One road unit (u) is one pixel wide at the bottom scanline,
- * so lane widths and car positions read directly as screen pixels there.
+ * Road geometry. One road unit (u) is one pixel wide at the bottom scanline of
+ * a flat road, so lane widths and car positions read directly as pixels there.
  */
 export const ROAD = {
   /** Scanline of the horizon on level road. */
   horizon: 112,
-  /** Distance from the camera to the bottom scanline, in u. Sets the field of view. */
+  /** Camera height above the road, in u. */
+  cameraHeight: 112,
+  /** Distance from the camera to the bottom scanline, in u. Also the focal length in pixels. */
   nearZ: 160,
+  /** Length of one track segment. Curve, slope and width are constant within it. */
+  segment: 120,
+  /** How many segments ahead are drawn. */
+  drawSegments: 170,
+  /** How much the camera tilts with the slope: 0 = stays level, 1 = follows it fully. */
+  cameraPitch: 0.5,
+
   /** Lane spacing. The original spaces its traffic lanes 112 apart. */
   lane: 112,
-  lanes: 3,
   /** Paved shoulder outside the edge line. */
   shoulder: 16,
   rumble: 20,
@@ -37,24 +48,74 @@ export const ROAD = {
 export const CAR = {
   /** Top speed by gear. The original's cap is 293-294 in HIGH; LOW follows from its gear ratio. */
   topSpeed: { low: 195, high: 293 },
+  /** Best acceleration by gear, reached at the top of PULL. */
+  accel: { low: 0.85, high: 0.56 },
+  /** Below this speed the car pulls twice as hard, as in the original. */
+  launchSpeed: 20,
+  /** Speed lost off the throttle, or when the revs are above what the pedal asks for. */
+  coast: 1,
+  /** Extra braking by pedal position: light, medium, firm, full (1:3:5:9 in the original). */
+  brake: [0.3, 0.9, 1.5, 2.7],
+
+  /** Frames without drive while changing gear (4 ticks in the original). */
+  shiftFrames: 8,
+  /** Frames for the gear ratio to settle after an upshift / downshift (15 and 4 ticks). */
+  ratioFrames: { up: 30, down: 8 },
+  /** Changing gear above these revs and throttle spins the wheels. */
+  spinRevs: 0.88,
+  spinThrottle: 0.88,
+  spinFrames: 30,
+  /** Share of the drive left while the wheels spin. */
+  spinGrip: 0.4,
+  /** Automatic gears change up at this speed (as in the original's demo) and down at the other. */
+  autoUp: 160,
+  autoDown: 145,
+
   /**
-   * Full-throttle acceleration at standstill, by gear. It falls off towards the
-   * gear's top speed. Placeholder until the torque curve in Phase 2.
+   * Off the road the throttle only reaches this share of full travel, so LOW is
+   * the better gear in the sand (original values). With one wheel off, the
+   * share is `oneWheel` times higher, up to full.
    */
-  accel: { low: 0.9, high: 0.6 },
-  /** Speed lost when off the throttle, or above the current gear's top speed. */
-  coast: 0.25,
-  engineBrake: 0.8,
-  brake: 2.2,
-  /** u travelled per frame per km/h. True to scale: 30 u = 1 m. */
-  distancePerKmh: 30 / 3.6 / FPS,
+  offRoadThrottle: { low: 0.6, high: 0.3 },
+  oneWheel: 2.5,
+  /** Centre of the car to its wheels, in u. */
+  wheelX: 34,
+
+  /** u travelled per frame per km/h. True to scale. */
+  distancePerKmh: UNITS_PER_M / 3.6 / FPS,
   /** Sideways u per frame at full lock (the original moves about 18 per 30 Hz tick). */
   steerRate: 9,
   /** Below this speed steering weakens in proportion, as in the original. */
   fullSteerSpeed: 127,
+  /**
+   * Outward push in curves: u per frame per unit of curve at 293 km/h, in
+   * proportion to speed. Curves above steerRate / curvePush (about 3.5) can't
+   * be held flat out.
+   */
+  curvePush: 2.6,
+  /** Tyres squeal and smoke when steering this hard in a curve above this speed. */
+  slipSteer: 0.88,
+  slipSpeed: 120,
   /** How far past the edge of the road the car may stray (original value). */
   maxStray: 500,
 } as const;
+
+/**
+ * Engine pull by revs, both as shares of their maximum. Shaped like the
+ * original's: gentle at first, strongest near 3/4 revs, fading at the redline.
+ */
+export const PULL: readonly (readonly [revs: number, pull: number])[] = [
+  [0, 0.42],
+  [0.35, 0.55],
+  [0.5, 0.6],
+  [0.6, 0.8],
+  [0.72, 1],
+  [0.8, 0.9],
+  [0.86, 0.66],
+  [0.9, 0.35],
+  [0.95, 0.12],
+  [1, 0.03],
+];
 
 /**
  * The original has an analog wheel and pedals. Keys ramp towards full travel at

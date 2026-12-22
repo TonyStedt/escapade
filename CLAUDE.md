@@ -4,7 +4,7 @@ A faithful tribute to a classic 1986 sprite-scaling arcade driving game (referre
 "the original"). The full spec is in [SPEC-ESCAPADE.md](SPEC-ESCAPADE.md); read it before any phase
 of work. This file summarizes the conventions that apply to every change.
 
-**Status:** Phase 1 done (loop, input, framebuffer, straight road, car, HUD skeleton). Phase 2 is next.
+**Status:** Phases 1-2 done (road engine, stage 1-1 road, car handling). Phase 3 is next.
 
 ## Commands
 
@@ -36,7 +36,6 @@ of work. This file summarizes the conventions that apply to every change.
 - Everything draws as palette indices into a 320×224 byte buffer, which is converted to RGBA once
   per frame. That is blitted at the largest **integer** scale, nearest-neighbor only.
 - Never smooth or anti-alias sprites, including scaled ones.
-
 - `Framebuffer` (`src/gfx/framebuffer.ts`) has all the drawing calls; `Display`
   (`src/core/display.ts`) converts and blits it.
 
@@ -44,7 +43,12 @@ of work. This file summarizes the conventions that apply to every change.
 
 - Distances and widths are in road units (u). 1 u is one pixel wide on the bottom scanline, and
   30 u is 1 m. A lane is 112 u. The geometry is in `ROAD` in `src/core/config.ts`.
-- Everything on scanline y is drawn at `scaleAt(y)` (`src/road/road.ts`), from 0 at the horizon to 1.
+- `Track` (`src/road/track.ts`) compiles a stage's sections to 120 u segments, smoothing curves,
+  slopes and widths where sections meet. Positions wrap at the end of the stage.
+- `RoadView` (`src/road/road.ts`): `project()` works out what each scanline shows, near to far so
+  crests hide what is behind them; `draw()` paints it. Things at distance d are drawn at scale
+  `ROAD.nearZ / d`. Only slopes matter, not absolute heights, so stages always join.
+- Sky layers (`src/gfx/sky.ts`) follow the view's horizon and the car's `heading`.
 - Patterns too fine for their scanlines switch to an average colour, so they don't shimmer.
 
 ## Timing
@@ -74,6 +78,15 @@ of work. This file summarizes the conventions that apply to every change.
 - Sprites are painted from shapes with `Bitmap` (`src/gfx/bitmap.ts`). `finish()` enforces the limit.
 - Sprites are defined in code, with **at most 15 colours plus transparent**, from shared palettes.
 
+## Car handling
+
+- `Player` (`src/entities/player.ts`) with all tuning in `CAR` and `PULL` in `src/core/config.ts`.
+- The pedal sets the revs the engine settles at. Revs are speed divided by the gear's ratio, which
+  slides over a few frames after a gear change.
+- Curves push the car outward in proportion to curve and speed. Above curve 3.5 or so, full lock no
+  longer holds the car at top speed.
+- Off the road the throttle is capped at 60% in LOW and 30% in HIGH, as in the original.
+
 ## Input
 
 - The game reads `Controls` (`src/core/input.ts`): analog `steer`, `accel` and `brake`, plus
@@ -87,7 +100,8 @@ of work. This file summarizes the conventions that apply to every change.
 ## Controls (current)
 
 Left/Right or A/D to steer · Up/W to accelerate · Down/S to brake · Space to change gear ·
-P/Esc to pause. Gamepad: left stick, triggers, A for gear.
+G for automatic gears on/off · P/Esc to pause. Gamepad: left stick, triggers, A for gear, Y for
+automatic gears.
 
 ## Build order
 

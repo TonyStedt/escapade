@@ -23,10 +23,21 @@ const COLORS = {
   sky5: '#a0d8f8',
   sky6: '#d0f0f8',
 
+  // Background layers.
+  cloud: '#ffffff',
+  cloudShade: '#c0e0f8',
+  hillFar: '#78a8d0',
+  hillNear: '#5890a0',
+
   // Ground and road. `Far` is used near the horizon, where bands would shimmer.
   groundA: '#f0d890',
   groundB: '#e0c478',
   groundFar: '#e8ce84',
+  wetSand: '#c0a060',
+  foam: '#f0fcff',
+  seaA: '#18a0c8',
+  seaB: '#1090b8',
+  seaFar: '#1498c0',
   roadA: '#989898',
   roadB: '#8c8c8c',
   roadFar: '#929292',
@@ -35,6 +46,10 @@ const COLORS = {
   rumbleFar: '#e8a098',
   roadLine: '#f8f8f8',
   carShadow: '#484850',
+  smoke: '#f0f0f0',
+  smokeShade: '#c0c0c8',
+  dust: '#d8b468',
+  dustShade: '#b89048',
 
   // Player car and occupants: 15 colours.
   carOutline: '#200810',

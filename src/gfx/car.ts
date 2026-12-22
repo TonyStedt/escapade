@@ -11,13 +11,21 @@ const CAR_H = 50;
 /** Hardest turn frame; frames run from -MAX_TURN (left) to MAX_TURN (right). */
 export const MAX_TURN = 2;
 
-/** @param turn negative = left  @param gust which of the two hair frames */
-function paintCar(turn: number, gust: number): Sprite {
+/**
+ * @param turn negative = left, positive = right
+ * @param tilt -1 = nose down, 0 = level, 1 = nose up
+ * @param gust which of the two hair frames
+ */
+function paintCar(turn: number, tilt: number, gust: number): Sprite {
   const b = new Bitmap(CAR_W, CAR_H);
   const t = Math.abs(turn);
   const mid = CAR_W / 2;
   // Shapes are laid out for a right turn around x = 0 and mirrored for a left one.
   const mx = (x: number) => mid + (turn < 0 ? -x : x);
+  // On a slope the parts further forward move up or down the most.
+  const deckY = -tilt * 2;
+  const cabinY = -tilt * 2;
+  const screenY = -tilt * 3;
   const poly = (color: number, ...points: Point[]) =>
     b.poly(points.map(([x, y]) => [mx(x), y] as const), color);
   const oval = (x: number, y: number, rx: number, ry: number, color: number) =>
@@ -34,27 +42,29 @@ function paintCar(turn: number, gust: number): Sprite {
   const screen = t * 5;
 
   // Front wheel, then the windscreen frame and glass.
-  if (t > 0) tyre(b, mx, right + flank - 13, right + flank - 3, 33, 46);
-  poly(C.carOutline, [screen - 25, 5], [screen + 25, 5], [screen + 32, 20], [screen - 32, 20]);
-  poly(C.glass, [screen - 23, 7], [screen + 23, 7], [screen + 29, 20], [screen - 29, 20]);
+  if (t > 0) tyre(b, mx, right + flank - 13, right + flank - 3, 33 + deckY / 2, 46 + deckY / 2);
+  poly(C.carOutline, [screen - 25, 5 + screenY], [screen + 25, 5 + screenY], [screen + 32, 22], [screen - 32, 22]);
+  poly(C.glass, [screen - 23, 7 + screenY], [screen + 23, 7 + screenY], [screen + 29, 22], [screen - 29, 22]);
 
   // Cabin, seats and occupants. The driver always sits on the left.
-  poly(C.carOutline, [cabin - 31, 16], [cabin + 31, 16], [cabin + 34, 22], [cabin - 34, 22]);
-  person(b, mx(cabin) - 14, C.hairDark, 0);
-  person(b, mx(cabin) + 14, C.hairFair, gust + 1);
+  poly(C.carOutline, [cabin - 31, 16 + cabinY], [cabin + 31, 16 + cabinY], [cabin + 34, 23], [cabin - 34, 23]);
+  person(b, mx(cabin) - 14, cabinY, C.hairDark, 0);
+  person(b, mx(cabin) + 14, cabinY, C.hairFair, gust + 1);
 
   // Inside flank with an air intake.
   if (t > 0) {
     const r = right;
-    poly(C.carBase, [r - 9, 20], [r + flank - 6, 20], [r + flank, 26], [r, 26]);
+    poly(C.carBase, [r - 9, 20 + deckY], [r + flank - 6, 20 + deckY], [r + flank, 26], [r, 26]);
     poly(C.carDark, [r, 25], [r + flank, 25], [r + flank, 38], [r, 41]);
     poly(C.carOutline, [r + 2, 29], [r + flank - 3, 29], [r + flank - 3, 34], [r + 2, 35]);
   }
 
   // Rear deck with cooling slots.
-  poly(C.carBase, [left + 9 + cabin, 19], [right - 9 + cabin, 19], [right, 26], [left, 26]);
-  poly(C.carLight, [left + 9 + cabin, 19], [right - 9 + cabin, 19], [right - 7, 21], [left + 7, 21]);
-  for (const y of [21, 23]) {
+  const front = 19 + deckY;
+  poly(C.carBase, [left + 9 + cabin, front], [right - 9 + cabin, front], [right, 26], [left, 26]);
+  poly(C.carLight, [left + 9 + cabin, front], [right - 9 + cabin, front], [right - 7, front + 2], [left + 7, front + 2]);
+  // With the nose down the deck is too thin on screen for the second slot.
+  for (const y of tilt < 0 ? [front + 2] : [front + 2, front + 4]) {
     poly(C.carOutline, [tail + cabin - 17, y], [tail + cabin + 17, y], [tail + cabin + 17, y + 1], [tail + cabin - 17, y + 1]);
   }
 
@@ -91,28 +101,28 @@ function tyre(b: Bitmap, mx: (x: number) => number, x0: number, x1: number, y0: 
 }
 
 /** Head and shoulders above the seat. `wind` > 0 gives long, blowing hair. */
-function person(b: Bitmap, x: number, hair: number, wind: number): void {
-  b.ellipse(x, 21, 9, 7, C.shirt);
-  b.poly([[x - 2, 11], [x + 2, 11], [x + 2, 16], [x - 2, 16]], C.skin);
-  b.ellipse(x, 7.5, 5, 5.5, hair);
-  b.ellipse(x - 4.5, 9, 1, 1.5, C.skin);
-  b.ellipse(x + 4.5, 9, 1, 1.5, C.skin);
+function person(b: Bitmap, x: number, dy: number, hair: number, wind: number): void {
+  b.ellipse(x, 21 + dy, 9, 7, C.shirt);
+  b.poly([[x - 2, 11 + dy], [x + 2, 11 + dy], [x + 2, 16 + dy], [x - 2, 16 + dy]], C.skin);
+  b.ellipse(x, 7.5 + dy, 5, 5.5, hair);
+  b.ellipse(x - 4.5, 9 + dy, 1, 1.5, C.skin);
+  b.ellipse(x + 4.5, 9 + dy, 1, 1.5, C.skin);
   if (wind > 0) {
     const w = wind - 1;
-    b.ellipse(x, 11, 6.5, 5, hair);
-    b.ellipse(x + 6, 9 - w * 2, 4, 2.5, hair);
-    b.ellipse(x - 5 - w, 12 + w, 3, 3, hair);
+    b.ellipse(x, 11 + dy, 6.5, 5, hair);
+    b.ellipse(x + 6, 9 + dy - w * 2, 4, 2.5, hair);
+    b.ellipse(x - 5 - w, 12 + dy + w, 3, 3, hair);
   }
   // Seat back.
-  b.poly([[x - 8, 17], [x + 8, 17], [x + 9, 22], [x - 9, 22]], C.carTrim);
+  b.poly([[x - 8, 17 + dy], [x + 8, 17 + dy], [x + 9, 23], [x - 9, 23]], C.carTrim);
 }
 
-/** Indexed [turn + MAX_TURN][gust]. */
-const FRAMES: readonly (readonly Sprite[])[] = Array.from({ length: MAX_TURN * 2 + 1 }, (_, i) => [
-  paintCar(i - MAX_TURN, 0),
-  paintCar(i - MAX_TURN, 1),
-]);
+/** Indexed [turn + MAX_TURN][tilt + 1][gust]. */
+const FRAMES: readonly (readonly (readonly Sprite[])[])[] = Array.from(
+  { length: MAX_TURN * 2 + 1 },
+  (_, i) => [-1, 0, 1].map((tilt) => [0, 1].map((gust) => paintCar(i - MAX_TURN, tilt, gust))),
+);
 
-export function carFrame(turn: number, gust: number): Sprite {
-  return FRAMES[turn + MAX_TURN][gust];
+export function carFrame(turn: number, tilt: number, gust: number): Sprite {
+  return FRAMES[turn + MAX_TURN][tilt + 1][gust];
 }

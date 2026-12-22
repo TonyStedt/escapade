@@ -1,7 +1,7 @@
 import { KEY_RAMP, PAD } from './config';
 
 /** On/off controls. Steering and pedals are analog, see Input.steer etc. */
-export type Action = 'gear' | 'start' | 'pause';
+export type Action = 'gear' | 'auto' | 'start' | 'pause';
 type Key = Action | 'left' | 'right' | 'accel' | 'brake';
 
 /** Keyboard bindings, by KeyboardEvent.code. */
@@ -15,6 +15,7 @@ const KEYMAP: Record<string, Key> = {
   ArrowDown: 'brake',
   KeyS: 'brake',
   Space: 'gear',
+  KeyG: 'auto',
   Enter: 'start',
   KeyP: 'pause',
   Escape: 'pause',
@@ -23,6 +24,7 @@ const KEYMAP: Record<string, Key> = {
 /** Standard-mapping gamepad buttons. */
 const PAD_BUTTONS: Partial<Record<number, Key>> = {
   0: 'gear', // A / Cross
+  3: 'auto', // Y / Triangle
   9: 'start',
   8: 'pause',
   14: 'left',

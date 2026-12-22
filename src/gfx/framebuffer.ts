@@ -42,6 +42,19 @@ export class Framebuffer {
     }
   }
 
+  /** Draw a full-width layer that repeats sideways, starting `offset` pixels into it. */
+  layer(s: Sprite, offset: number, top: number): void {
+    const start = ((Math.floor(offset) % s.w) + s.w) % s.w;
+    for (let sy = Math.max(0, -top); sy < s.h && top + sy < SCREEN_H; sy++) {
+      const src = sy * s.w;
+      const dst = (top + sy) * SCREEN_W;
+      for (let x = 0; x < SCREEN_W; x++) {
+        const color = s.data[src + ((start + x) % s.w)];
+        if (color !== 0) this.pixels[dst + x] = color;
+      }
+    }
+  }
+
   /** Text with its top-left at (x, y) and a drop shadow, at an integer scale. */
   text(text: string, x: number, y: number, color: number, scale = 1): void {
     this.glyphs(text, x + scale, y + scale, C.textShadow, scale);

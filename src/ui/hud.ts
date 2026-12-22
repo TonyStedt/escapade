@@ -13,6 +13,7 @@ export interface HudState {
   /** 0 to 1. */
   revs: number;
   gear: Gear;
+  auto: boolean;
   /** Forks taken so far: false = left, true = right. */
   route: readonly boolean[];
 }
@@ -36,6 +37,8 @@ export function drawHud(fb: Framebuffer, s: HudState): void {
   fb.text(pad(s.speed, 3, ' '), 8, 200, C.white, 2);
   fb.text('KM/H', 60, 207, C.yellow);
   fb.text(s.gear, 60, 196, s.gear === 'high' ? C.green : C.white);
+  // An A after the gear marks automatic gears.
+  if (s.auto) fb.text('A', 94, 196, C.yellow);
 
   fb.text(`STAGE ${s.route.length + 1}`, 256, 207, C.yellow);
   drawRouteMap(fb, 264, 172, s.route);
