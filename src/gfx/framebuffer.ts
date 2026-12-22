@@ -22,8 +22,11 @@ export class Framebuffer {
     for (let i = 0; i < h; i++) this.span(x, x + w, y + i, color);
   }
 
-  /** Draw a sprite with its bottom centre at (x, y), nearest-neighbour scaled. */
-  sprite(s: Sprite, x: number, y: number, scale = 1): void {
+  /**
+   * Draw a sprite with its bottom centre at (x, y), nearest-neighbour scaled.
+   * @param clip rows from here down are not drawn
+   */
+  sprite(s: Sprite, x: number, y: number, scale = 1, flip = false, clip = SCREEN_H): void {
     const w = Math.round(s.w * scale);
     const h = Math.round(s.h * scale);
     if (w < 1 || h < 1) return;
@@ -31,12 +34,13 @@ export class Framebuffer {
     const top = Math.round(y) - h;
     const x0 = Math.max(0, -left);
     const x1 = Math.min(w, SCREEN_W - left);
-    const y1 = Math.min(h, SCREEN_H - top);
+    const y1 = Math.min(h, SCREEN_H - top, clip - top);
     for (let dy = Math.max(0, -top); dy < y1; dy++) {
       const src = Math.floor((dy * s.h) / h) * s.w;
       const dst = (top + dy) * SCREEN_W + left;
       for (let dx = x0; dx < x1; dx++) {
-        const color = s.data[src + Math.floor((dx * s.w) / w)];
+        const sx = Math.floor((dx * s.w) / w);
+        const color = s.data[src + (flip ? s.w - 1 - sx : sx)];
         if (color !== 0) this.pixels[dst + dx] = color;
       }
     }

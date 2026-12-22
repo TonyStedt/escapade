@@ -4,7 +4,7 @@ A faithful tribute to a classic 1986 sprite-scaling arcade driving game (referre
 "the original"). The full spec is in [SPEC-ESCAPADE.md](SPEC-ESCAPADE.md); read it before any phase
 of work. This file summarizes the conventions that apply to every change.
 
-**Status:** Phases 1-2 done (road engine, stage 1-1 road, car handling). Phase 3 is next.
+**Status:** Phases 1-3 done (road engine, car handling, stage 1-1 scenery, crashes). Phase 4 is next.
 
 ## Commands
 
@@ -51,6 +51,18 @@ of work. This file summarizes the conventions that apply to every change.
 - Sky layers (`src/gfx/sky.ts`) follow the view's horizon and the car's `heading`.
 - Patterns too fine for their scanlines switch to an average colour, so they don't shimmer.
 
+## Scenery
+
+- Objects are defined in `SCENERY` (`src/gfx/scenery.ts`): sprite, `size` (u per sprite pixel) and
+  `hit` (half the solid width in u, 0 = drive through).
+- Stages place them as rows in `scenery` (see `SceneryRow` in `src/world/stages/types.ts`). `gap` is
+  measured from the outer edge of the rumble strip. Keep objects on the sand where there is sea.
+- Bend arrows stand on the outside of the bend. The sprite points right; use `flip: true` for left.
+  Never mirror sprites with text.
+- `Scenery` (`src/world/scenery.ts`) draws far to near, at most 128 sprites, in two passes: objects
+  beyond the car before it, nearer ones after it. `RoadView.place()` gives position, scale and the
+  scanline where a crest hides the object.
+
 ## Timing
 
 - Fixed **60 Hz** simulation, decoupled from rendering. Never use wall-clock time in game logic.
@@ -86,6 +98,17 @@ of work. This file summarizes the conventions that apply to every change.
 - Curves push the car outward in proportion to curve and speed. Above curve 3.5 or so, full lock no
   longer holds the car at top speed.
 - Off the road the throttle is capped at 60% in LOW and 30% in HIGH, as in the original.
+
+## Crashes
+
+- `Game` checks the stretch the car covered each frame, so nothing is skipped at high speed, and
+  calls `Player.hit()`. Nothing can be hit during a crash, and the object just struck is ignored
+  afterwards so the car can't get stuck on it.
+- `src/entities/crash.ts` picks `Bump` (under 100 km/h), `Spin` (100-199, twice above 150) or `Roll`
+  (200 and up). Tuning is in `CRASH` in `src/core/config.ts`. Every crash ends at a standstill in LOW.
+- Spin and roll frames are rendered at startup from a small 3D model (`src/gfx/carmodel.ts`, using
+  `src/gfx/model.ts`). Normal driving uses the hand-painted views in `src/gfx/car.ts`. If the car's
+  design changes, change both.
 
 ## Input
 

@@ -80,6 +80,8 @@ export const CAR = {
   oneWheel: 2.5,
   /** Centre of the car to its wheels, in u. */
   wheelX: 34,
+  /** Half the width that hits things, in u. A little less than the bodywork. */
+  hitHalf: 36,
 
   /** u travelled per frame per km/h. True to scale. */
   distancePerKmh: UNITS_PER_M / 3.6 / FPS,
@@ -98,6 +100,41 @@ export const CAR = {
   slipSpeed: 120,
   /** How far past the edge of the road the car may stray (original value). */
   maxStray: 500,
+} as const;
+
+/** Hitting something solid. Speeds in km/h, times in frames, slides in u per frame. */
+export const CRASH = {
+  /** From this speed the car spins; below it, it only bumps. Original value. */
+  spinSpeed: 100,
+  /** Above this it spins twice. Original value. */
+  doubleSpinSpeed: 150,
+  /** From this speed the car rolls. Original value. */
+  rollSpeed: 200,
+
+  bumpFrames: 26,
+  /** A bump pushes the car clear of the object, but at most this far, in u. */
+  bumpPush: 100,
+  /** Length of a single and a double spin. */
+  spinFrames: [50, 85],
+  spinSlide: 6,
+  /** Sliding stops this close to the centre of the road. */
+  slideStop: 60,
+
+  /** Hops of the rolling car. */
+  bounces: [
+    { frames: 46, height: 78 },
+    { frames: 32, height: 34 },
+    { frames: 20, height: 12 },
+  ],
+  rolls: 3,
+  rollSlide: 4,
+  /** When the occupants leave the car, how long they fly, and how far away they land. */
+  ejectFrame: 5,
+  flightFrames: 72,
+  landing: 76,
+  /** Time for the argument, then for the camera to return to the road. */
+  argueFrames: 110,
+  panFrames: 45,
 } as const;
 
 /**

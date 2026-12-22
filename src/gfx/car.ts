@@ -6,7 +6,7 @@ import { C } from './palette';
  * round lamps, seen from behind. Each frame is painted from the same shapes, so
  * all the angles match.
  */
-export const CAR_W = 104;
+const CAR_W = 104;
 const CAR_H = 50;
 /** Hardest turn frame; frames run from -MAX_TURN (left) to MAX_TURN (right). */
 export const MAX_TURN = 2;

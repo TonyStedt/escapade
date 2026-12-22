@@ -7,6 +7,17 @@ const FOCAL = ROAD.nearZ;
 /** Nearest distance drawn, in u. Anything closer is below the screen. */
 const NEAR = 50;
 
+/** Where something standing on the road or beside it appears on screen. */
+export interface Placed {
+  /** Screen position of its foot. */
+  x: number;
+  y: number;
+  /** Screen pixels per u. */
+  scale: number;
+  /** Rows from here down are hidden behind nearer ground. */
+  clip: number;
+}
+
 /** Edge line to the outer edge of the rumble strip, in u. */
 export const VERGE = ROAD.shoulder + ROAD.rumble;
 
@@ -30,6 +41,15 @@ export class RoadView {
   private readonly depth = new Float64Array(SCREEN_H);
   private readonly offset = new Float64Array(SCREEN_H);
   private readonly edge = new Float64Array(SCREEN_H);
+  // Per segment ahead: start, sideways offset, heading, height, and the topmost
+  // row covered by nearer ground.
+  private readonly segments = Array.from({ length: ROAD.drawSegments + 1 }, () => ({
+    start: 0,
+    x: 0,
+    heading: 0,
+    height: 0,
+    clip: SCREEN_H,
+  }));
   private distance = 0;
   private cameraX = 0;
 
@@ -48,14 +68,18 @@ export class RoadView {
     let heading = 0;
     let height = 0;
     let z = distance;
-    const last = distance + ROAD.drawSegments * ROAD.segment;
-    while (z < last) {
+    for (const segment of this.segments) {
       const end = (Math.floor(z / ROAD.segment) + 1) * ROAD.segment;
       const length = end - z;
       const bend = track.bendAt(z);
       const slope = track.slopeAt(z);
       const near = Math.max(z - distance, NEAR);
       const far = end - distance;
+      segment.start = z;
+      segment.x = x;
+      segment.heading = heading;
+      segment.height = height;
+      segment.clip = this.top;
       if (far > near) {
         const start = z - distance;
         const y0 = this.screenY(near, height + slope * (near - start));
@@ -78,6 +102,26 @@ export class RoadView {
       height += slope * length;
       z = end;
     }
+  }
+
+  /**
+   * Find the screen position of a point beside the road.
+   * @param z distance along the road, in the same count as the camera's
+   * @param x u from the centre of the road
+   */
+  place(track: Track, z: number, x: number): Placed | null {
+    const depth = z - this.distance;
+    const segment = this.segments[Math.floor(z / ROAD.segment) - Math.floor(this.distance / ROAD.segment)];
+    if (!segment || depth < NEAR) return null;
+    const d = z - segment.start;
+    const offset = segment.x + segment.heading * d + (track.bendAt(z) * d * d) / 2;
+    const scale = FOCAL / depth;
+    return {
+      x: SCREEN_W / 2 + (offset + x - this.cameraX) * scale,
+      y: this.screenY(depth, segment.height + track.slopeAt(z) * d),
+      scale,
+      clip: segment.clip,
+    };
   }
 
   draw(fb: Framebuffer, track: Track): void {

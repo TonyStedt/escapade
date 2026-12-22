@@ -1,5 +1,18 @@
+import { SCREEN_H } from '../core/config';
 import { Bitmap, type Sprite } from './bitmap';
+import type { Framebuffer } from './framebuffer';
 import { C } from './palette';
+
+/** Scanline the player's tyres stand on (the original puts its car at 221 too). */
+export const CAR_Y = SCREEN_H - 3;
+
+/** The shadow under the player's car, `width` times its normal size. */
+export function drawShadow(fb: Framebuffer, cx: number, width = 1): void {
+  for (let i = 0; i < 6; i++) {
+    const half = (48 - Math.abs(i - 2) * 2) * width;
+    fb.span(cx - half, cx + half, CAR_Y - 4 + i, C.carShadow);
+  }
+}
 
 export type Puff = 'smoke' | 'dust';
 

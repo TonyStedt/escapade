@@ -51,6 +51,28 @@ const COLORS = {
   dust: '#d8b468',
   dustShade: '#b89048',
 
+  // Roadside scenery.
+  trunk: '#b08050',
+  trunkDark: '#7c5430',
+  leafLight: '#78d040',
+  leaf: '#38a030',
+  leafDark: '#187028',
+  wood: '#d8a060',
+  woodDark: '#905828',
+  thatch: '#e8c870',
+  thatchDark: '#b89040',
+  rock: '#a89880',
+  rockDark: '#786850',
+  paintRed: '#e83828',
+  paintBlue: '#2060d0',
+  paintTeal: '#20c0b0',
+  paintYellow: '#ffd020',
+  ink: '#181830',
+
+  // People out of the car.
+  jeans: '#3858a8',
+  dress: '#e85898',
+
   // Player car and occupants: 15 colours.
   carOutline: '#200810',
   carDark: '#880c10',

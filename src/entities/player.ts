@@ -1,16 +1,16 @@
-import { CAR, PULL, ROAD, SCREEN_H, SCREEN_W } from '../core/config';
+import { CAR, CRASH, PULL, ROAD, SCREEN_W } from '../core/config';
 import { approach, type Controls } from '../core/input';
-import { CAR_W, carFrame, MAX_TURN } from '../gfx/car';
-import { puffFrame, type Puff } from '../gfx/effects';
+import { carFrame, MAX_TURN } from '../gfx/car';
+import { CAR_Y, drawShadow, puffFrame, type Puff } from '../gfx/effects';
 import type { Framebuffer } from '../gfx/framebuffer';
 import { C, LAMP, TREAD } from '../gfx/palette';
 import { VERGE } from '../road/road';
 import type { Track } from '../road/track';
+import type { Hit } from '../world/scenery';
+import { type Crash, crashInto, towardsRoad } from './crash';
 
 export type Gear = 'low' | 'high';
 
-/** Scanline the tyres stand on (the original puts its car at 221 too). */
-const CAR_Y = SCREEN_H - 3;
 const FULL_BRAKE = CAR.brake.length - 1;
 /** Slope, as seen from the tilted camera, that switches to the uphill/downhill frames. */
 const TILT_SLOPE = 0.02;
@@ -35,6 +35,11 @@ export class Player {
   /** Tyres sliding in a curve. */
   slipping = false;
 
+  /** The crash in progress, if any. The player has no control until it is over. */
+  crash: Crash | null = null;
+  /** The object hit last. It is ignored from then on, so the car can't get stuck on it. */
+  struckZ = NaN;
+
   private steer = 0;
   /** Index into CAR.brake, or -1 when not braking. */
   private brakeLevel = -1;
@@ -55,17 +60,51 @@ export class Player {
     return this.leftOff || this.rightOff;
   }
 
+  /** Distance along the road of the car itself, a little ahead of the camera. */
+  get carZ(): number {
+    return this.distance + ROAD.nearZ;
+  }
+
+  /** Run into something solid. */
+  hit({ x, z, reach }: Hit): void {
+    if (this.crash) return;
+    this.struckZ = z;
+    // The way past is on the side of the road.
+    const clear = reach + (this.x - x) * towardsRoad(this.x) * -1;
+    if (this.speed < CRASH.spinSpeed) this.distance = z - ROAD.nearZ - 1; // stop in front of it
+    this.crash = crashInto(this, clear);
+  }
+
   update(controls: Controls, track: Track): void {
     this.frame++;
+    if (this.crash) {
+      if (this.crash.update(this)) this.restart();
+      this.move(track);
+      return;
+    }
     this.steer = controls.steer;
     this.brakeLevel = controls.brake > 0 ? Math.min(FULL_BRAKE, Math.floor(controls.brake * CAR.brake.length)) : -1;
 
     this.changeGear(controls);
     this.drive(controls.accel);
+    this.move(track);
+    this.corner(track);
+  }
+
+  private move(track: Track): void {
     const travelled = this.speed * CAR.distancePerKmh;
     this.distance += travelled;
     this.heading += track.bendAt(this.distance) * travelled;
-    this.corner(track);
+  }
+
+  /** Back in control after a crash: standing still, in LOW. */
+  private restart(): void {
+    this.crash = null;
+    this.speed = 0;
+    this.gear = 'low';
+    this.ratio = CAR.topSpeed.low;
+    this.shiftTimer = 0;
+    this.spinTimer = 0;
   }
 
   private changeGear(controls: Controls): void {
@@ -118,8 +157,7 @@ export class Player {
 
   /** Steering against the outward push of the curve, and which wheels are on the road. */
   private corner(track: Track): void {
-    // The car is drawn a little ahead of the camera.
-    const at = this.distance + ROAD.nearZ;
+    const at = this.carZ;
     const curve = track.curveAt(at);
     const grip = Math.min(1, this.speed / CAR.fullSteerSpeed);
     const push = curve * CAR.curvePush * (this.speed / CAR.topSpeed.high);
@@ -146,7 +184,11 @@ export class Player {
     const roll = Math.floor(this.distance / 60) % 2;
     fb.palette[C.treadA] = TREAD[roll];
     fb.palette[C.treadB] = TREAD[1 - roll];
-    fb.palette[C.lamp] = this.brakeLevel >= 0 ? LAMP.on : LAMP.off;
+    fb.palette[C.lamp] = this.brakeLevel >= 0 && !this.crash ? LAMP.on : LAMP.off;
+    if (this.crash) {
+      this.crash.draw(fb, this.x);
+      return;
+    }
 
     const lean = Math.abs(this.steer);
     const turn = this.speed < 1 ? 0 : Math.sign(this.steer) * (lean > 0.75 ? MAX_TURN : lean > 0.25 ? 1 : 0);
@@ -163,10 +205,7 @@ export class Player {
       bump = 1;
     }
 
-    for (let i = 0; i < 6; i++) {
-      const inset = Math.abs(i - 2) * 2;
-      fb.span(cx - CAR_W / 2 + 4 + inset, cx + CAR_W / 2 - 4 - inset, CAR_Y - 4 + i, C.carShadow);
-    }
+    drawShadow(fb, cx);
     fb.sprite(carFrame(turn, this.tilt, gust), cx, CAR_Y - bump);
     this.drawPuffs(fb, cx);
   }
