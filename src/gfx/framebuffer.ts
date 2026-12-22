@@ -1,0 +1,72 @@
+import { SCREEN_H, SCREEN_W, TILE } from '../core/config';
+import type { Sprite } from './bitmap';
+import { GLYPHS } from './font';
+import { C, createPalette } from './palette';
+
+/**
+ * The 320x224 screen as palette indices. Everything is drawn here; Display
+ * converts it to RGBA once per frame. All drawing is clipped to the screen.
+ */
+export class Framebuffer {
+  readonly pixels = new Uint8Array(SCREEN_W * SCREEN_H);
+  readonly palette = createPalette();
+
+  /** Horizontal run on row y from x0 up to, not including, x1. */
+  span(x0: number, x1: number, y: number, color: number): void {
+    const a = Math.max(0, Math.round(x0));
+    const b = Math.min(SCREEN_W, Math.round(x1));
+    if (a < b && y >= 0 && y < SCREEN_H) this.pixels.fill(color, y * SCREEN_W + a, y * SCREEN_W + b);
+  }
+
+  rect(x: number, y: number, w: number, h: number, color: number): void {
+    for (let i = 0; i < h; i++) this.span(x, x + w, y + i, color);
+  }
+
+  /** Draw a sprite with its bottom centre at (x, y), nearest-neighbour scaled. */
+  sprite(s: Sprite, x: number, y: number, scale = 1): void {
+    const w = Math.round(s.w * scale);
+    const h = Math.round(s.h * scale);
+    if (w < 1 || h < 1) return;
+    const left = Math.round(x - w / 2);
+    const top = Math.round(y) - h;
+    const x0 = Math.max(0, -left);
+    const x1 = Math.min(w, SCREEN_W - left);
+    const y1 = Math.min(h, SCREEN_H - top);
+    for (let dy = Math.max(0, -top); dy < y1; dy++) {
+      const src = Math.floor((dy * s.h) / h) * s.w;
+      const dst = (top + dy) * SCREEN_W + left;
+      for (let dx = x0; dx < x1; dx++) {
+        const color = s.data[src + Math.floor((dx * s.w) / w)];
+        if (color !== 0) this.pixels[dst + dx] = color;
+      }
+    }
+  }
+
+  /** Text with its top-left at (x, y) and a drop shadow, at an integer scale. */
+  text(text: string, x: number, y: number, color: number, scale = 1): void {
+    this.glyphs(text, x + scale, y + scale, C.textShadow, scale);
+    this.glyphs(text, x, y, color, scale);
+  }
+
+  /** Text whose last character ends at x. */
+  textRight(text: string, x: number, y: number, color: number, scale = 1): void {
+    this.text(text, x - text.length * TILE * scale, y, color, scale);
+  }
+
+  textCentered(text: string, y: number, color: number, scale = 1): void {
+    this.text(text, Math.floor((SCREEN_W - text.length * TILE * scale) / 2), y, color, scale);
+  }
+
+  private glyphs(text: string, x: number, y: number, color: number, scale: number): void {
+    for (let i = 0; i < text.length; i++) {
+      const rows = GLYPHS[text[i].toUpperCase()];
+      if (!rows) continue;
+      rows.forEach((row, gy) => {
+        for (let gx = 0; gx < row.length; gx++) {
+          if (row[gx] !== '#') continue;
+          this.rect(x + (i * TILE + gx) * scale, y + gy * scale, scale, scale, color);
+        }
+      });
+    }
+  }
+}

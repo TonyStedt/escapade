@@ -1,0 +1,80 @@
+import { SCREEN_W } from '../core/config';
+import type { Gear } from '../entities/player';
+import type { Framebuffer } from '../gfx/framebuffer';
+import { C } from '../gfx/palette';
+
+export interface HudState {
+  /** Seconds left. */
+  time: number;
+  score: number;
+  /** Stage time in frames. */
+  lap: number;
+  speed: number;
+  /** 0 to 1. */
+  revs: number;
+  gear: Gear;
+  /** Forks taken so far: false = left, true = right. */
+  route: readonly boolean[];
+}
+
+const REV_STEPS = 20;
+/** Steps drawn in white, then green; the rest are red. As in the original. */
+const REV_WHITE = 10;
+const REV_GREEN = 14;
+const STAGES = 5;
+
+export function drawHud(fb: Framebuffer, s: HudState): void {
+  fb.text('TIME', 8, 8, C.yellow);
+  fb.text(pad(s.time, 2, ' '), 44, 8, C.white, 2);
+
+  fb.text('SCORE', 104, 8, C.yellow);
+  fb.textRight(pad(s.score, 8, ' '), 216, 8, C.white);
+  fb.text('LAP', 236, 8, C.yellow);
+  fb.textRight(formatLap(s.lap), SCREEN_W - 8, 18, C.white);
+
+  drawRevs(fb, 8, 186, s.revs);
+  fb.text(pad(s.speed, 3, ' '), 8, 200, C.white, 2);
+  fb.text('KM/H', 60, 207, C.yellow);
+  fb.text(s.gear, 60, 196, s.gear === 'high' ? C.green : C.white);
+
+  fb.text(`STAGE ${s.route.length + 1}`, 256, 207, C.yellow);
+  drawRouteMap(fb, 264, 172, s.route);
+}
+
+/** Rev counter: 20 steps, rising in height. */
+function drawRevs(fb: Framebuffer, x: number, bottom: number, revs: number): void {
+  const lit = Math.round(revs * REV_STEPS);
+  for (let i = 0; i < REV_STEPS; i++) {
+    const h = 4 + Math.floor(i / 3);
+    const on = i < REV_WHITE ? C.white : i < REV_GREEN ? C.green : C.red;
+    fb.rect(x + i * 4 + 1, bottom - h + 1, 3, h, C.textShadow);
+    fb.rect(x + i * 4, bottom - h, 3, h, i < lit ? on : C.dim);
+  }
+}
+
+/** The 15 stages as a tree growing to the right, with the driven route lit. */
+function drawRouteMap(fb: Framebuffer, x: number, y: number, route: readonly boolean[]): void {
+  let current = 0;
+  for (let stage = 0; stage < STAGES; stage++) {
+    if (stage > 0 && stage <= route.length && route[stage - 1]) current++;
+    for (let k = 0; k <= stage; k++) {
+      // Left forks go up, right forks go down.
+      const px = x + stage * 9;
+      const py = y + 14 + k * 7 - Math.floor(stage * 3.5);
+      const on = stage <= route.length && k === current;
+      const color = !on ? C.dim : stage === route.length ? C.yellow : C.red;
+      fb.rect(px + 1, py + 1, 5, 5, C.textShadow);
+      fb.rect(px, py, 5, 5, color);
+    }
+  }
+}
+
+function pad(value: number, width: number, fill: string): string {
+  return String(Math.floor(value)).padStart(width, fill);
+}
+
+/** Frames as m'ss"cc. */
+function formatLap(frames: number): string {
+  const cs = Math.floor((frames * 100) / 60);
+  return `${Math.floor(cs / 6000)}'${pad((cs / 100) % 60, 2, '0')}"${pad(cs % 100, 2, '0')}`;
+}

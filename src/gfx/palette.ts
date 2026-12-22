@@ -1,0 +1,80 @@
+/**
+ * Every colour in the game. The framebuffer stores indices into this table, so
+ * changing an entry at runtime recolours everything drawn with it (palette
+ * animation, and later the fades between stages).
+ */
+const COLORS = {
+  /** Index 0 is transparent in sprites. On screen it is the backdrop. */
+  none: '#000000',
+  black: '#000000',
+  white: '#ffffff',
+  yellow: '#ffe030',
+  red: '#f02818',
+  green: '#30d848',
+  textShadow: '#102048',
+  dim: '#586078',
+
+  // Sky, from the top of the screen down to the horizon.
+  sky0: '#0060d8',
+  sky1: '#1078e8',
+  sky2: '#2890f0',
+  sky3: '#48a8f8',
+  sky4: '#70c0f8',
+  sky5: '#a0d8f8',
+  sky6: '#d0f0f8',
+
+  // Ground and road. `Far` is used near the horizon, where bands would shimmer.
+  groundA: '#f0d890',
+  groundB: '#e0c478',
+  groundFar: '#e8ce84',
+  roadA: '#989898',
+  roadB: '#8c8c8c',
+  roadFar: '#929292',
+  rumbleA: '#e83020',
+  rumbleB: '#f8f8f8',
+  rumbleFar: '#e8a098',
+  roadLine: '#f8f8f8',
+  carShadow: '#484850',
+
+  // Player car and occupants: 15 colours.
+  carOutline: '#200810',
+  carDark: '#880c10',
+  carBase: '#d01818',
+  carLight: '#f85040',
+  carTrim: '#383840',
+  carChrome: '#c0c0c8',
+  /** Tyre tread: these two swap as the wheels turn. */
+  treadA: '#101014',
+  treadB: '#3c3c44',
+  /** Changes when braking. */
+  lamp: '#a01010',
+  amber: '#f89020',
+  glass: '#88c8e0',
+  skin: '#f0b080',
+  hairDark: '#482010',
+  hairFair: '#f8d058',
+  shirt: '#f0f0f8',
+} as const;
+
+export type ColorName = keyof typeof COLORS;
+
+const NAMES = Object.keys(COLORS) as ColorName[];
+
+/** Palette index of each colour, by name. */
+export const C = Object.fromEntries(NAMES.map((name, i) => [name, i])) as Record<ColorName, number>;
+
+/** '#rrggbb' as a little-endian RGBA word, the layout ImageData uses. */
+export function rgba(hex: string): number {
+  const n = parseInt(hex.slice(1), 16);
+  return (0xff000000 | ((n & 0xff) << 16) | (n & 0xff00) | (n >> 16)) >>> 0;
+}
+
+export function createPalette(): Uint32Array {
+  const palette = new Uint32Array(256);
+  NAMES.forEach((name, i) => (palette[i] = rgba(COLORS[name])));
+  return palette;
+}
+
+/** Palette values swapped in at runtime. */
+export const TREAD = [rgba(COLORS.treadA), rgba(COLORS.treadB)] as const;
+export const LAMP = { off: rgba(COLORS.lamp), on: rgba('#ff4838') } as const;
