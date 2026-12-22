@@ -1,3 +1,4 @@
+import type { SoundName } from '../audio/sfx';
 import { SCREEN_W } from '../core/config';
 import type { Sprite } from '../gfx/bitmap';
 import { bottle, bumper, flatWheel, genie, heart, lamp, looseWheel, person, podium, type Pose, type Role, steeringWheel, trophy } from '../gfx/cast';
@@ -38,6 +39,10 @@ interface Ending {
   /** Frames until the scene is over. It then stays as it is, still moving. */
   length: number;
   play(t: number, stage: Stage): void;
+  /** Sounds, by the frame they start at. */
+  cues: readonly (readonly [frame: number, sound: SoundName])[];
+  /** How loud the crowd is, 0 to 1. Full if left out. */
+  crowd?(t: number): number;
   /** Drawn over everything. */
   overlay?(fb: Framebuffer, t: number): void;
 }
@@ -110,6 +115,9 @@ const OVERHEAD = 66;
 /** A: the car made it to the goal, but no further. */
 const fallsApart: Ending = {
   length: 560,
+  cues: [[22, 'rattle'], [96, 'breakdown'], [180, 'clang'], [330, 'clang'], [434, 'oops']],
+  // They gasp, and then can't help laughing.
+  crowd: (t) => (t > 96 && t < 420 ? 0.2 : 0.8),
   play(t, stage) {
     // Trembling, steaming, then a bang.
     const bang = 96;
@@ -154,6 +162,7 @@ const fallsApart: Ending = {
 /** B: a trophy for the driver, and the crowd throws them into the air. */
 const heroOfTheDay: Ending = {
   length: 620,
+  cues: [[185, 'fanfare']],
   play(t, stage) {
     if (!stage.getOut(t, 20)) {
       if (t > 40) stage.walk('host', t, 40, 150, 250, 150, 6, 'hold', true);
@@ -192,6 +201,8 @@ const heroOfTheDay: Ending = {
 /** C: an old lamp, and somebody lives in it. The wish is taken the wrong way. */
 const oldLamp: Ending = {
   length: 700,
+  cues: [[290, 'poof'], [314, 'spell'], [470, 'zap'], [530, 'moo'], [660, 'moo']],
+  crowd: (t) => (t > 290 && t < 540 ? 0.2 : 0.8),
   play(t, stage) {
     const hostX = 112;
     if (!stage.getOut(t, 20)) {
@@ -240,6 +251,7 @@ const oldLamp: Ending = {
 /** D: the prize-giving, seen by a driver who thought it was for them. */
 const wrongWinner: Ending = {
   length: 600,
+  cues: [[275, 'fanfare'], [410, 'oops']],
   play(t, stage) {
     const near = 170;
     const passed = 240;
@@ -275,9 +287,17 @@ const wrongWinner: Ending = {
   overlay: (fb, t) => confetti(fb, t - 290),
 };
 
+/** When the fireworks of the last ending go off: see fireworks(). */
+const FIREWORKS_AT = 60;
+const BURSTS = Array.from({ length: 28 }, (_, i) => {
+  const [round, rocket] = [Math.floor(i / 4), i % 4];
+  return [FIREWORKS_AT + (rocket ? round + 1 : round) * 108 + 26 - rocket * 27, 'firework'] as const;
+});
+
 /** E: the full works for the hardest road. */
 const grandFinale: Ending = {
   length: 760,
+  cues: [[200, 'grandFanfare'], [300, 'cork'], [312, 'cork'], ...BURSTS],
   play(t, stage) {
     const step = 26;
     const centre = 128;
@@ -310,7 +330,7 @@ const grandFinale: Ending = {
     }
   },
   overlay(fb, t) {
-    fireworks(fb, t - 60);
+    fireworks(fb, t - FIREWORKS_AT);
     confetti(fb, t - 200);
     if (t > 220) fb.textCentered('CONGRATULATIONS!', 62, flick(t, 12, C.yellow, C.white), 2);
   },

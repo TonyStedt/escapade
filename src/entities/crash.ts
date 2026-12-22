@@ -19,6 +19,7 @@ export interface Wreck {
  * the player gets control back, standing still. Nobody is ever hurt.
  */
 export interface Crash {
+  readonly kind: 'bump' | 'spin' | 'roll';
   /** Drawn over the HUD, which would otherwise hide the occupants. */
   readonly onTop: boolean;
   /** Advance one frame. Returns true when it is over. */
@@ -54,6 +55,7 @@ export const MODEL_Y = CAR_Y - 9 + MODEL_ORIGIN;
 
 /** Low speed: the car hops and stops. */
 class Bump implements Crash {
+  readonly kind = 'bump';
   readonly onTop = false;
   private frame = 0;
   private readonly height: number;
@@ -82,6 +84,7 @@ class Bump implements Crash {
 
 /** Medium speed: one or two full turns on the wheels, sliding back towards the road. */
 class Spin implements Crash {
+  readonly kind = 'spin';
   readonly onTop = false;
   private frame = 0;
   private readonly from: number;
@@ -124,6 +127,7 @@ class Spin implements Crash {
  * argue for a moment, then the camera pans back to the road.
  */
 class Roll implements Crash {
+  readonly kind = 'roll';
   readonly onTop = true;
   private frame = 0;
   private readonly from: number;

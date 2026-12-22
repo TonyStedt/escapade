@@ -29,11 +29,13 @@ type Phase = 'driving' | 'coasting' | 'over' | 'goal';
 
 /** How long the message after a checkpoint shows, in frames (about 4 s in the original). */
 const BANNER = 240;
+/** How long a notice shows, in frames. */
+const NOTICE = 150;
 /** For testing: how far before the goal to start, in metres. */
 const TEST_RUN_UP = 180;
 
 /** One drive through the route tree. */
-class Run {
+export class Run {
   readonly course = new Course();
   readonly scenery = new Scenery(this.course);
   readonly player = new Player();
@@ -125,6 +127,7 @@ export class Game {
   readonly road = new RoadView();
   run: Run;
   paused = false;
+  private notice = { text: '', left: 0 };
   private frame = 0;
   /** Shared by all runs, so that each one gets different traffic. */
   private readonly rng = new Rng();
@@ -149,7 +152,13 @@ export class Game {
     };
   }
 
+  /** Show a short message for a moment. */
+  notify(text: string): void {
+    this.notice = { text, left: NOTICE };
+  }
+
   update(): void {
+    if (this.notice.left > 0) this.notice.left--;
     if (this.run.phase === 'over') this.paused = false;
     else if (this.controls.pressed('pause')) this.paused = !this.paused;
     if (this.paused) return;
@@ -237,6 +246,7 @@ export class Game {
   private drawMessages(fb: Framebuffer): void {
     const { run } = this;
     const { finale } = run;
+    if (this.notice.left > 0) fb.textCentered(this.notice.text, 36, C.white);
     if (this.paused) fb.textCentered('PAUSED', 80, C.white, 2);
     else if (finale?.over) drawResult(fb, run.total, this.frame);
     else if (finale && !finale.playing) drawGoal(fb, finale.bonus, this.frame);

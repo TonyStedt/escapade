@@ -73,7 +73,8 @@ export class Finale {
     return points;
   }
 
-  private get act(): number {
+  /** Frame of the ending. Below 0 it has not begun. */
+  get act(): number {
     return this.scene - FINISH.panFrames;
   }
 

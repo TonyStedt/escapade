@@ -4,8 +4,9 @@ A faithful tribute to a classic 1986 sprite-scaling arcade driving game (referre
 "the original"). The full spec is in [SPEC-ESCAPADE.md](SPEC-ESCAPADE.md); read it before any phase
 of work. This file summarizes the conventions that apply to every change.
 
-**Status:** Phases 1-6 done (road engine, car handling, crashes, traffic, scoring, clock, all 15
-stages with forks and checkpoints, five goals with endings). Phase 7 (audio) is next.
+**Status:** Phases 1-7 done (road engine, car handling, crashes, traffic, scoring, clock, all 15
+stages with forks and checkpoints, five goals with endings, sound and music). Phase 8 (attract mode,
+music select, start sequence, course map, high scores) is next.
 
 ## Commands
 
@@ -159,6 +160,24 @@ stages with forks and checkpoints, five goals with endings). Phase 7 (audio) is 
 - `Game` holds the current `Run` (`src/game.ts`). `Run.phase` is `driving`, then `coasting` once time is up (engine dead, steering and brakes still
   work), then `over` when the car has stopped, or `goal` after the finish line. Enter starts a new run.
 
+## Audio
+
+- Game logic never calls the audio code. `SoundDirector` (`src/audio/director.ts`) runs after each
+  update, compares the game with the frame before, and starts sounds. The one exception is data: an
+  ending lists its sounds in `cues`, by frame.
+- `src/audio/sfx.ts` has the one-shot effects, `src/audio/loops.ts` the continuous sounds (engine,
+  tyres, wind, passing cars, crowd, waves), which get their state once per frame as `Ambience`.
+- `Desk` (`src/audio/audio.ts`) mixes music, effects and loops through a limiter; group volumes are
+  in `MIX`. It works on an `OfflineAudioContext` too, which is how levels are measured.
+- `AudioEngine` creates the `AudioContext` at the first key press or click, as browsers require.
+  Pausing the game suspends it, so everything carries on where it was.
+- Songs (`src/audio/songs/`) are text: chord names, melodies and rhythm patterns. The notation is
+  explained in `src/audio/song.ts`, which checks that every bar adds up. `MusicPlayer` hands notes to
+  the audio clock 0.2 s ahead.
+- Instruments are FM patches in `src/audio/patches.ts`; drums are in `src/audio/drums.ts`.
+- Not used until Phase 8: the effects `signal` and `go`, the `waves` loop, and choosing a song.
+  Until then each run gets the next driving song, and the calm one plays after a run.
+
 ## Input
 
 - The game reads `Controls` (`src/core/input.ts`): analog `steer`, `accel` and `brake`, plus
@@ -169,12 +188,13 @@ stages with forks and checkpoints, five goals with endings). Phase 7 (audio) is 
 
 - In dev builds, `window.game`, `window.fb` and `window.input` are available in the console.
 - `?stage=2-2` in the address starts at that stage, `?goal=c` just before that goal (dev builds only).
+- Keys 1 to 3 change the driving song and 4 plays the calm one (dev builds only).
 
 ## Controls (current)
 
 Left/Right or A/D to steer · Up/W to accelerate · Down/S to brake · Space to change gear ·
-G for automatic gears on/off · P/Esc to pause · Enter to restart after game over. Gamepad: left stick, triggers, A for gear, Y for
-automatic gears.
+G for automatic gears on/off · P/Esc to pause · M to mute · Enter to restart after game over. Gamepad: left stick, triggers, A for
+gear, Y for automatic gears.
 
 ## Build order
 

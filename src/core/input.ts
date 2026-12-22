@@ -1,7 +1,7 @@
 import { KEY_RAMP, PAD } from './config';
 
 /** On/off controls. Steering and pedals are analog, see Input.steer etc. */
-export type Action = 'gear' | 'auto' | 'start' | 'pause';
+export type Action = 'gear' | 'auto' | 'start' | 'pause' | 'mute';
 type Key = Action | 'left' | 'right' | 'accel' | 'brake';
 
 /** Keyboard bindings, by KeyboardEvent.code. */
@@ -19,6 +19,7 @@ const KEYMAP: Record<string, Key> = {
   Enter: 'start',
   KeyP: 'pause',
   Escape: 'pause',
+  KeyM: 'mute',
 };
 
 /** Standard-mapping gamepad buttons. */

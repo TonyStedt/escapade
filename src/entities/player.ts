@@ -36,6 +36,8 @@ export class Player {
   rightOff = false;
   /** Tyres sliding in a curve. */
   slipping = false;
+  /** How far the engine is asked to pull, 0 to 1. */
+  throttle = 0;
 
   /** The crash in progress, if any. The player has no control until it is over. */
   crash: Crash | null = null;
@@ -61,6 +63,24 @@ export class Player {
   /** Engine revs, 0 to 1. Can go past 1 just after changing down. */
   get revs(): number {
     return this.speed / this.ratio;
+  }
+
+  /** Frames left of sliding after contact with traffic. */
+  get skidding(): number {
+    return this.skidTimer;
+  }
+
+  /** How loudly the tyres complain, 0 to 1. Loose ground makes no such sound. */
+  get squeal(): number {
+    if (this.crash) return this.crash.kind === 'spin' && this.speed > 15 ? 1 : 0;
+    if (this.offRoad || this.speed < 1) return 0;
+    if (this.slipping || this.skidTimer > 0) return 1;
+    if (this.spinTimer > 0 || this.launching) return 0.6;
+    return this.brakingHard ? 0.8 : 0;
+  }
+
+  private get brakingHard(): boolean {
+    return this.brakeLevel === FULL_BRAKE && this.speed > 40;
   }
 
   get offRoad(): boolean {
@@ -113,6 +133,7 @@ export class Player {
     this.frame++;
     this.previousZ = this.carZ;
     this.roadX = course.nearestRoad(this.carZ, this.x);
+    this.throttle = 0;
     if (this.crash) {
       if (this.crash.update(this)) this.restart();
       this.move(course);
@@ -123,7 +144,8 @@ export class Player {
 
     this.changeGear(controls);
     if (this.skidTimer > 0) this.skidTimer--;
-    this.drive(this.skidTimer > 0 ? 0 : controls.accel);
+    this.throttle = this.skidTimer > 0 ? 0 : controls.accel;
+    this.drive(this.throttle);
     this.move(course);
     this.corner(course);
   }
@@ -261,8 +283,7 @@ export class Player {
 
   /** Smoke and dust from the rear wheels. */
   private drawPuffs(fb: Framebuffer, cx: number): void {
-    const hardBrake = this.brakeLevel === FULL_BRAKE && this.speed > 40;
-    const smoke = this.launching || this.spinTimer > 0 || this.slipping || this.skidTimer > 0 || hardBrake;
+    const smoke = this.launching || this.spinTimer > 0 || this.slipping || this.skidTimer > 0 || this.brakingHard;
     for (const side of [-1, 1] as const) {
       const off = side < 0 ? this.leftOff : this.rightOff;
       const kind: Puff | null = off ? (this.speed > 10 ? 'dust' : null) : smoke ? 'smoke' : null;
