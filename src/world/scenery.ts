@@ -1,17 +1,17 @@
-import { ROAD, UNITS_PER_M } from '../core/config';
+import { FORK, ROAD, UNITS_PER_M } from '../core/config';
 import { Rng } from '../core/rng';
 import type { SceneSprite } from '../gfx/scene';
 import { SCENERY, type SceneryDef } from '../gfx/scenery';
+import { forkSign } from '../gfx/signs';
+import { type Course, type Leg, VERGE } from '../road/course';
 import type { RoadView } from '../road/road';
-import { VERGE } from '../road/road';
-import type { Track } from '../road/track';
 
 export interface SceneryObject {
   readonly def: SceneryDef;
-  /** Distance from the start of the stage, in u. */
+  /** Distance along the course, in u. */
   readonly z: number;
-  /** From the centre of the road, in u. */
-  readonly x: number;
+  /** From the course's reference line, in u. */
+  x: number;
   readonly flip: boolean;
 }
 
@@ -26,41 +26,87 @@ export interface Hit {
 /** Sprites lower than this on screen are not worth drawing. */
 const MIN_HEIGHT = 2;
 
-/** A stage's roadside objects, sorted into track segments. */
+/** The roadside objects of the whole course, sorted into road segments. */
 export class Scenery {
-  private readonly segments: SceneryObject[][];
+  private readonly segments: SceneryObject[][] = [];
 
-  constructor(private readonly track: Track) {
-    this.segments = Array.from({ length: track.count }, () => []);
+  constructor(private readonly course: Course) {}
+
+  /** Place the objects of a stage that was just added to the course. */
+  add(leg: Leg): void {
+    while (this.segments.length * ROAD.segment < this.course.end) this.segments.push([]);
+    // The same stage always looks the same.
     const rng = new Rng();
-    for (const row of track.stage.scenery) {
+    if (leg.start > 0) this.put('checkpoint', leg.start + FORK.checkpoint * UNITS_PER_M, 0);
+    for (const row of leg.stage.scenery) {
       const names = typeof row.what === 'string' ? [row.what] : row.what;
       const every = row.every ?? Infinity;
       let n = 0;
       for (let at = row.at; at <= (row.to ?? row.at); at += every) {
-        for (const side of row.side === 0 ? [-1, 1] : [row.side]) {
-          const def = SCENERY[names[n % names.length]];
-          const z = (at * UNITS_PER_M) % track.length;
-          const gap = row.gap + rng.next() * (row.spread ?? 0);
-          const x = side * (track.edgeAt(z) + VERGE + gap);
-          this.segments[Math.floor(z / ROAD.segment)].push({ def, z, x, flip: row.flip ?? (def.mirror === true && side < 0) });
+        const z = leg.start + at * UNITS_PER_M;
+        const name = names[n++ % names.length];
+        if (row.side === 'median') {
+          this.put(name, z, 0, row.flip);
+        } else {
+          for (const side of row.side === 0 ? [-1, 1] : [row.side]) {
+            const gap = row.gap + rng.next() * (row.spread ?? 0);
+            this.put(name, z, this.course.outerAt(z, side) + side * (VERGE + gap), row.flip);
+          }
         }
-        n++;
         if (every === Infinity) break;
       }
     }
-    for (const list of this.segments) list.sort((a, b) => a.z - b.z);
+    if (leg.fork !== Infinity) this.addFork(leg, rng);
+    for (let i = leg.start / ROAD.segment; i < this.segments.length; i++) this.segments[i].sort((a, b) => a.z - b.z);
+  }
+
+  /** Signs before the fork, and what stands along and between the roads after it. */
+  private addFork(leg: Leg, rng: Rng): void {
+    const { course } = this;
+    const sign = forkSign(leg.stage.id);
+    for (const before of FORK.signs) this.putDef(sign, leg.fork - before * UNITS_PER_M, 0, false);
+    const nose = leg.fork + FORK.nose * UNITS_PER_M;
+    this.put('nose', nose, 0);
+
+    const names = leg.stage.forkScenery;
+    const step = 22 * UNITS_PER_M;
+    let n = 0;
+    for (let z = leg.tail + step; z < leg.end - step; z += step) {
+      const name = names[n++ % names.length];
+      // Room between the rumble strip and the middle of the object.
+      const clear = 70 + SCENERY[name].hit;
+      for (const side of [-1, 1]) {
+        this.put(name, z, course.outerAt(z, side) + side * (VERGE + clear + rng.next() * 60));
+      }
+      // Between the roads, once there is room for it.
+      const inner = z < leg.fork ? 0 : course.secondRoad(z) - course.edgeAt(z) - VERGE;
+      if (inner > clear * 3 + 300) for (const side of [-1, 1]) this.put(name, z, side * (inner - clear));
+      else if (inner > clear && z > nose + step / 2) this.put(name, z, 0);
+    }
+  }
+
+  private put(name: keyof typeof SCENERY, z: number, x: number, flip?: boolean): void {
+    const def: SceneryDef = SCENERY[name];
+    this.putDef(def, z, x, flip ?? (def.mirror === true && x < 0));
+  }
+
+  private putDef(def: SceneryDef, z: number, x: number, flip: boolean): void {
+    this.segments[Math.floor(z / ROAD.segment)]?.push({ def, z, x, flip });
+  }
+
+  /** The course's reference line moved around a fork: move the objects there along. */
+  shift(leg: Leg, move: (z: number) => number): void {
+    // From a little before the fork: nothing earlier can be seen any more.
+    for (let i = leg.fork / ROAD.segment - 10; i < leg.end / ROAD.segment; i++) {
+      for (const object of this.segments[i]) object.x += move(object.z);
+    }
   }
 
   /** Objects whose foot lies in (from, to], nearest first. */
-  *between(from: number, to: number): Generator<{ object: SceneryObject; z: number }> {
-    const { count, length } = this.track;
-    for (let i = Math.floor(from / ROAD.segment); i <= Math.floor(to / ROAD.segment); i++) {
-      const lap = Math.floor(i / count) * length;
-      for (const object of this.segments[((i % count) + count) % count]) {
-        const z = lap + object.z;
-        if (z > from && z <= to) yield { object, z };
-      }
+  private *between(from: number, to: number): Generator<SceneryObject> {
+    const last = Math.min(this.segments.length - 1, Math.floor(to / ROAD.segment));
+    for (let i = Math.max(0, Math.floor(from / ROAD.segment)); i <= last; i++) {
+      for (const object of this.segments[i]) if (object.z > from && object.z <= to) yield object;
     }
   }
 
@@ -69,9 +115,13 @@ export class Scenery {
    * @param ignoreZ an object already dealt with
    */
   hitBetween(from: number, to: number, x: number, half: number, ignoreZ: number): Hit | null {
-    for (const { object, z } of this.between(from, to)) {
-      const reach = object.def.hit + half;
-      if (object.def.hit > 0 && z !== ignoreZ && Math.abs(object.x - x) < reach) return { x: object.x, z, reach };
+    for (const { def, z, x: middle } of this.between(from, to)) {
+      if (def.hit === 0 || z === ignoreZ) continue;
+      const reach = def.hit + half;
+      // Something that spans the road is only solid at its legs.
+      for (const foot of def.legs ? [middle - def.legs, middle + def.legs] : [middle]) {
+        if (Math.abs(foot - x) < reach) return { x: foot, z, reach };
+      }
     }
     return null;
   }
@@ -79,11 +129,10 @@ export class Scenery {
   /** Objects between two distances, as seen from the camera. */
   sprites(road: RoadView, from: number, to: number): SceneSprite[] {
     const out: SceneSprite[] = [];
-    for (const { object, z } of this.between(from, to)) {
-      const { sprite, size } = object.def;
-      const at = road.place(this.track, z, object.x);
-      if (!at || at.scale * size * sprite.h < MIN_HEIGHT) continue;
-      out.push({ z, sprite, at, size, flip: object.flip });
+    for (const { def, z, x, flip } of this.between(from, to)) {
+      const at = road.place(this.course, z, x);
+      if (!at || at.scale * def.size * def.sprite.h < MIN_HEIGHT) continue;
+      out.push({ z, sprite: def.sprite, at, size: def.size, flip });
     }
     return out;
   }

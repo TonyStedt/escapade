@@ -44,6 +44,31 @@ export const ROAD = {
   dashPeriod: 720,
 } as const;
 
+/** The end of a stage, where the road splits in two. Lengths in metres. */
+export const FORK = {
+  /** Lanes of each road after the split. Every stage begins with this width. */
+  lanes: 3,
+  /** The road widens until it is both roads side by side. */
+  approach: [
+    { length: 90 },
+    { length: 340, lanes: 6 },
+  ],
+  /** Last part of the approach, with a solid line down the middle. */
+  merged: 120,
+  /** The right-hand road from the split to the next stage. The left one mirrors it. */
+  branch: [
+    { length: 30 },
+    { length: 260, curve: 2.2 },
+    { length: 50 },
+  ],
+  /** Signs over the road, this far before the split. */
+  signs: [250, 60],
+  /** The board that marks the point between the roads, this far after the split. */
+  nose: 62,
+  /** The checkpoint, this far into the next stage. */
+  checkpoint: 30,
+} as const;
+
 /** Player car. Speeds are in km/h, rates are per 60 Hz frame. */
 export const CAR = {
   /** Top speed by gear. The original's cap is 293-294 in HIGH; LOW follows from its gear ratio. */
@@ -174,6 +199,9 @@ export const TRAFFIC = {
   brake: 1.6,
   /** A vehicle held up behind the player this long is taken away. */
   maxWait: 240,
+
+  /** Farther than this from any road, or from the player's, a vehicle is on the road not taken. */
+  lost: 700,
 
   /** How far ahead of its middle the player's car makes contact. */
   reachAhead: 35,

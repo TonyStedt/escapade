@@ -2,13 +2,15 @@ import type { StageDef } from './types';
 
 /**
  * 1-1 Palm Shore. Wide and welcoming: long bends that can be taken flat out,
- * low hills, and one tighter pair near the end. About 4.6 km, or a minute at a
- * good pace. Until checkpoints arrive in Phase 5 the stage simply repeats.
+ * low hills, and one tighter pair near the end. With the fork about 4.7 km, or
+ * just over a minute from a standing start.
  */
 export const STAGE_1_1: StageDef = {
   id: '1-1',
   name: 'Palm Shore',
   sea: { side: -1, from: 780 },
+  horizon: 'hills',
+  forkScenery: ['palm', 'palmShort'],
   road: [
     // Start line and a long run-up to get through the gears.
     { length: 420, lanes: 3 },
@@ -37,13 +39,10 @@ export const STAGE_1_1: StageDef = {
     { length: 90 },
     { length: 200, curve: 2.6 },
     { length: 140 },
-    // Rolling run to the end.
+    // One last dune before the fork.
     { length: 100, slope: 12 },
     { length: 100, slope: -12 },
-    { length: 100, slope: 12 },
-    { length: 100, slope: -12 },
-    { length: 200, curve: -0.8 },
-    { length: 200 },
+    { length: 80 },
   ],
   // The waterline is at 780 u, so on the left keep gap + spread under about 480
   // (about 370 on the five-lane stretch).
@@ -80,11 +79,8 @@ export const STAGE_1_1: StageDef = {
     { what: 'arrow', at: 3440, to: 3640, every: 24, side: -1, gap: 60, flip: false },
     { what: ['palm', 'rock', 'palmShort'], at: 3140, to: 3760, every: 18, side: -1, gap: 150, spread: 200 },
     { what: ['palmShort', 'tuft', 'palm'], at: 3140, to: 3760, every: 14, side: 1, gap: 160, spread: 420 },
-    // Rolling run to the end, back into an avenue.
     { what: 'surfboards', at: 3800, side: 1, gap: 120 },
-    { what: 'palm', at: 3780, to: 4560, every: 22, side: 0, gap: 70 },
-    { what: ['umbrellaRed', 'tuft', 'umbrellaBlue'], at: 3800, to: 4560, every: 21, side: -1, gap: 230, spread: 180 },
-    { what: ['tuft', 'palmShort', 'rock'], at: 3800, to: 4560, every: 17, side: 1, gap: 240, spread: 350 },
-    { what: 'billboardSurf', at: 4280, side: 1, gap: 200 },
+    { what: 'palm', at: 3780, to: 4040, every: 22, side: 0, gap: 70 },
+    { what: ['tuft', 'palmShort', 'rock'], at: 3800, to: 4040, every: 17, side: 1, gap: 240, spread: 350 },
   ],
 };

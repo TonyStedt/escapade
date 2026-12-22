@@ -18,17 +18,21 @@ const BANDS = [
 /** Width of the background layers. A full turn is about 1005 px at this field of view. */
 const PANORAMA = 1024;
 const CLOUD_H = 44;
-const HILL_H = 20;
 /** Clouds turn a little slower than the hills, which gives the sky depth. */
 const CLOUD_PARALLAX = 0.7;
 /** Bottom of the cloud layer above the horizon. */
 const CLOUD_GAP = 18;
 
 const CLOUDS = paintClouds();
-const HILLS = paintHills();
 
-/** @param heading direction of view in radians */
-export function drawSky(fb: Framebuffer, horizon: number, heading: number): void {
+/** What stands on the horizon. All share the colours hillFar, hillNear and hillCap. */
+export type HorizonName = 'hills' | 'mesas' | 'dunes' | 'peaks' | 'cloudtops';
+
+/**
+ * @param heading direction of view in radians
+ * @param sunk    how far the horizon layer has sunk out of sight, 0 to 1
+ */
+export function drawSky(fb: Framebuffer, horizon: number, heading: number, layer: HorizonName, sunk: number): void {
   const base = Math.ceil(horizon);
   const shift = base - ROAD.horizon;
   let y = 0;
@@ -38,7 +42,8 @@ export function drawSky(fb: Framebuffer, horizon: number, heading: number): void
   }
   const turn = heading * ROAD.nearZ;
   fb.layer(CLOUDS, turn * CLOUD_PARALLAX, base - CLOUD_GAP - CLOUD_H);
-  fb.layer(HILLS, turn, base - HILL_H);
+  const hills = HORIZONS[layer];
+  fb.layer(hills, turn, base - hills.h + Math.round(sunk * hills.h));
 }
 
 /** Flat-bottomed cumulus clouds, scattered with a fixed seed. */
@@ -65,18 +70,72 @@ function paintClouds(): Sprite {
   return b.finish();
 }
 
-/** Two ranges of distant hills. Whole numbers of waves, so the layer repeats cleanly. */
-function paintHills(): Sprite {
-  const b = new Bitmap(PANORAMA, HILL_H);
-  const wave = (x: number, n: number, phase: number) => Math.sin((x / PANORAMA) * Math.PI * 2 * n + phase);
+/** Whole numbers of waves around the panorama, so the layers repeat cleanly. */
+const wave = (x: number, n: number, phase: number) => Math.sin((x / PANORAMA) * Math.PI * 2 * n + phase);
+
+/** Two ranges, given by their heights at each column, and how much of the top is capped. */
+function paintRanges(h: number, far: (x: number) => number, near: (x: number) => number, cap?: (x: number) => number): Sprite {
+  const b = new Bitmap(PANORAMA, h);
   for (let x = 0; x < PANORAMA; x++) {
-    const far = 8 + wave(x, 5, 0) * 4 + wave(x, 13, 1) * 3 + wave(x, 31, 2) * 1.5;
-    const near = 2 + wave(x, 4, 2) * 4 + wave(x, 11, 4) * 2 + wave(x, 29, 0);
-    for (let y = 0; y < HILL_H; y++) {
-      const up = HILL_H - y;
-      if (up <= near) b.set(x, y, C.hillNear);
-      else if (up <= far) b.set(x, y, C.hillFar);
+    const [f, n] = [far(x), near(x)];
+    for (let y = 0; y < h; y++) {
+      const up = h - y;
+      if (up <= n) b.set(x, y, C.hillNear);
+      else if (up <= f) b.set(x, y, cap && up > cap(x) ? C.hillCap : C.hillFar);
     }
   }
   return b.finish();
 }
+
+/** Flat-topped rocks: heights jump between levels at fixed places. */
+function mesaHeights(seed: number, low: number, high: number): (x: number) => number {
+  const heights = new Float64Array(PANORAMA).fill(low);
+  const rng = new Rng(seed);
+  for (let x = 10; x < PANORAMA - 90; x += rng.range(60, 130)) {
+    const width = rng.range(26, 74);
+    const top = rng.range(low + 4, high);
+    // Steep sides with a step of rubble at the foot.
+    for (let i = -6; i <= width + 6; i++) {
+      const edge = Math.min(i, width - i);
+      heights[x + 6 + i] = edge < 0 ? low + (6 + edge) * 0.7 : edge < 2 ? top - 3 : top;
+    }
+  }
+  return (x) => heights[x];
+}
+
+/** Sharp mountains: the highest of several cones. */
+function peakHeights(seed: number, high: number): (x: number) => number {
+  const rng = new Rng(seed);
+  const cones = Array.from({ length: 26 }, (_, i) => ({ at: i * 39.4 + rng.range(-12, 12), top: rng.range(high * 0.45, high) }));
+  return (x) =>
+    Math.max(
+      ...cones.map(({ at, top }) => {
+        const d = Math.abs(((x - at + PANORAMA * 1.5) % PANORAMA) - PANORAMA / 2);
+        return top - d * 0.72 + ((x * 7) % 3) * 0.5;
+      }),
+      3,
+    );
+}
+
+const farPeaks = peakHeights(5, 36);
+const peakHeightsLow = peakHeights(12, 27);
+const HORIZONS: Record<HorizonName, Sprite> = {
+  hills: paintRanges(
+    20,
+    (x) => 8 + wave(x, 5, 0) * 4 + wave(x, 13, 1) * 3 + wave(x, 31, 2) * 1.5,
+    (x) => 2 + wave(x, 4, 2) * 4 + wave(x, 11, 4) * 2 + wave(x, 29, 0),
+  ),
+  mesas: paintRanges(30, mesaHeights(3, 5, 28), mesaHeights(8, 1, 13)),
+  dunes: paintRanges(
+    14,
+    (x) => 6 + Math.abs(wave(x, 6, 0)) * 6 + wave(x, 17, 1),
+    (x) => 1 + Math.abs(wave(x, 9, 1)) * 5,
+  ),
+  peaks: paintRanges(38, farPeaks, (x) => 5 + wave(x, 9, 0) * 3 + wave(x, 23, 2) * 2, (x) => 19 + ((x * 5) % 7)),
+  cloudtops: paintRanges(
+    30,
+    (x) => Math.max(peakHeightsLow(x), 4 + Math.abs(wave(x, 21, 1)) * 5),
+    (x) => 3 + Math.abs(wave(x, 13, 0)) * 5 + Math.abs(wave(x, 31, 2)) * 3,
+    (x) => 14 + ((x * 5) % 5),
+  ),
+};

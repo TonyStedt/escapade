@@ -44,5 +44,7 @@ export function trafficLimit(stage: string): number {
   return TRAFFIC_LIMITS[SETTINGS.traffic][Number(stage[0]) - 1];
 }
 
+/** The clock never shows more than this. */
+export const MAX_TIME = 99;
 /** The clock turns red from this many seconds down. */
 export const LOW_TIME = 10;

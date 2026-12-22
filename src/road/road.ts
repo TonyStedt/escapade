@@ -1,7 +1,7 @@
 import { ROAD, SCREEN_H, SCREEN_W } from '../core/config';
 import type { Framebuffer } from '../gfx/framebuffer';
 import { C } from '../gfx/palette';
-import type { Track } from './track';
+import { type Course, VERGE } from './course';
 
 const FOCAL = ROAD.nearZ;
 /** Nearest distance drawn, in u. Anything closer is below the screen. */
@@ -20,9 +20,6 @@ export interface Placed {
   clip: number;
 }
 
-/** Edge line to the outer edge of the rumble strip, in u. */
-export const VERGE = ROAD.shoulder + ROAD.rumble;
-
 /** True for the first `on` units of every `period`. */
 function repeats(z: number, on: number, period: number): boolean {
   return ((z % period) + period) % period < on;
@@ -39,10 +36,9 @@ export class RoadView {
   /** Topmost scanline that shows ground. */
   top = SCREEN_H;
 
-  // Per scanline: distance ahead, the road's sideways offset and its edge, in u.
+  // Per scanline: distance ahead and the reference line's sideways offset, in u.
   private readonly depth = new Float64Array(SCREEN_H);
   private readonly offset = new Float64Array(SCREEN_H);
-  private readonly edge = new Float64Array(SCREEN_H);
   // Per segment ahead: start, sideways offset, heading, height, and the topmost
   // row covered by nearer ground.
   private readonly segments = Array.from({ length: ROAD.drawSegments + 1 }, () => ({
@@ -66,10 +62,10 @@ export class RoadView {
    * @param distance how far the camera has travelled, in u
    * @param cameraX  camera position across the road, in u from the centre
    */
-  project(track: Track, distance: number, cameraX: number): void {
+  project(course: Course, distance: number, cameraX: number): void {
     this.distance = distance;
     this.cameraX = cameraX;
-    this.horizon = ROAD.horizon + pitchAt(track, distance) * FOCAL;
+    this.horizon = ROAD.horizon + pitchAt(course, distance) * FOCAL;
     this.top = SCREEN_H;
 
     // Everything is relative to the camera: sideways offset, heading and height.
@@ -80,8 +76,8 @@ export class RoadView {
     for (const segment of this.segments) {
       const end = (Math.floor(z / ROAD.segment) + 1) * ROAD.segment;
       const length = end - z;
-      const bend = track.bendAt(z);
-      const slope = track.slopeAt(z);
+      const bend = course.bendAt(z);
+      const slope = course.slopeAt(z);
       const near = Math.max(z - distance, NEAR);
       const far = end - distance;
       segment.start = z;
@@ -102,7 +98,6 @@ export class RoadView {
           const d = depth - start;
           this.depth[y] = depth;
           this.offset[y] = x + heading * d + (bend * d * d) / 2;
-          this.edge[y] = track.edgeAt(z);
           this.top = y;
         }
       }
@@ -118,38 +113,37 @@ export class RoadView {
    * @param z distance along the road, in the same count as the camera's
    * @param x u from the centre of the road
    */
-  place(track: Track, z: number, x: number): Placed | null {
+  place(course: Course, z: number, x: number): Placed | null {
     const depth = z - this.distance;
     const segment = this.segments[Math.floor(z / ROAD.segment) - Math.floor(this.distance / ROAD.segment)];
     if (!segment || depth < NEAR) return null;
     const d = z - segment.start;
-    const offset = segment.x + segment.heading * d + (track.bendAt(z) * d * d) / 2;
+    const offset = segment.x + segment.heading * d + (course.bendAt(z) * d * d) / 2;
     const scale = FOCAL / depth;
     return {
       x: SCREEN_W / 2 + (offset + x - this.cameraX) * scale,
-      y: this.screenY(depth, segment.height + track.slopeAt(z) * d),
+      y: this.screenY(depth, segment.height + course.slopeAt(z) * d),
       scale,
-      heading: segment.heading + track.bendAt(z) * d,
+      heading: segment.heading + course.bendAt(z) * d,
       clip: segment.clip,
     };
   }
 
-  draw(fb: Framebuffer, track: Track): void {
+  draw(fb: Framebuffer, course: Course): void {
     // Beyond a crest there may be a gap up to the horizon: fill it as far ground.
     for (let y = Math.max(0, Math.ceil(this.horizon)); y < this.top; y++) {
       fb.span(0, SCREEN_W, y, C.groundFar);
-      if (this.top < SCREEN_H) this.drawSea(fb, track, y, this.top, true);
+      if (this.top < SCREEN_H) this.drawSea(fb, course, y, this.top, true);
     }
-    for (let y = this.top; y < SCREEN_H; y++) this.drawLine(fb, track, y);
+    for (let y = this.top; y < SCREEN_H; y++) this.drawLine(fb, course, y);
   }
 
   private screenY(depth: number, height: number): number {
     return this.horizon + ((ROAD.cameraHeight - height) * FOCAL) / depth;
   }
 
-  private drawLine(fb: Framebuffer, track: Track, y: number): void {
+  private drawLine(fb: Framebuffer, course: Course, y: number): void {
     const depth = this.depth[y];
-    const edge = this.edge[y];
     const z = this.distance + depth;
     const s = FOCAL / depth;
     // Road length covered by this scanline. Once a pattern is finer than about
@@ -158,12 +152,20 @@ export class RoadView {
     const plain = step * 2 > ROAD.band;
     const light = repeats(z, ROAD.band, ROAD.band * 2);
 
-    const center = SCREEN_W / 2 + (this.offset[y] - this.cameraX) * s;
-    const strip = (from: number, to: number, color: number) =>
-      fb.span(center + from * s, center + to * s, y, color);
-
     fb.span(0, SCREEN_W, y, plain ? C.groundFar : light ? C.groundA : C.groundB);
-    this.drawSea(fb, track, y, y, plain);
+    this.drawSea(fb, course, y, y, plain);
+    // Beyond the known road there is only open ground.
+    if (z >= course.end) return;
+
+    const edge = course.edgeAt(z);
+    const middle = SCREEN_W / 2 + (this.offset[y] - this.cameraX) * s;
+    const centers = [middle + course.firstRoad(z) * s];
+    const second = course.secondRoad(z);
+    if (!Number.isNaN(second)) centers.push(middle + second * s);
+    // Layer by layer, so that two roads can run into each other.
+    const strip = (from: number, to: number, color: number) => {
+      for (const center of centers) fb.span(center + from * s, center + to * s, y, color);
+    };
 
     const rumble =
       step * 2 > ROAD.rumbleBand
@@ -186,33 +188,35 @@ export class RoadView {
   }
 
   /** Water on scanline y, laid out as on scanline `from`. */
-  private drawSea(fb: Framebuffer, track: Track, y: number, from: number, plain: boolean): void {
-    const sea = track.stage.sea;
-    if (!sea) return;
+  private drawSea(fb: Framebuffer, course: Course, y: number, from: number, plain: boolean): void {
     const z = this.distance + this.depth[from];
     const s = FOCAL / this.depth[from];
     const center = SCREEN_W / 2 + (this.offset[from] - this.cameraX) * s;
+    const light = repeats(z, ROAD.band, ROAD.band * 2);
     // An uneven waterline.
     const wave = Math.sin(z / 900) * 40 + Math.sin(z / 370) * 18;
-    const fill = (at: number, color: number) => {
-      const x = center + sea.side * (at + wave) * s;
-      if (sea.side < 0) fb.span(0, x, y, color);
-      else fb.span(x, SCREEN_W, y, color);
-    };
-    if (!plain) {
-      fill(sea.from - 70, C.wetSand);
-      fill(sea.from, C.foam);
+    for (const side of [-1, 1] as const) {
+      const shore = course.seaAt(z, side);
+      if (shore === Infinity) continue;
+      const fill = (at: number, color: number) => {
+        const x = center + side * (at + wave) * s;
+        if (side < 0) fb.span(0, x, y, color);
+        else fb.span(x, SCREEN_W, y, color);
+      };
+      if (!plain) {
+        fill(shore - 70, C.wetSand);
+        fill(shore, C.foam);
+      }
+      fill(shore + 24, plain ? C.seaFar : light ? C.seaA : C.seaB);
     }
-    const light = repeats(z, ROAD.band, ROAD.band * 2);
-    fill(sea.from + 24, plain ? C.seaFar : light ? C.seaA : C.seaB);
   }
 }
 
 /** Camera tilt at a distance, blended between segments so the view doesn't step. */
-function pitchAt(track: Track, distance: number): number {
+function pitchAt(course: Course, distance: number): number {
   const t = distance / ROAD.segment - 0.5;
   const i = Math.floor(t);
-  const a = track.slopeAt((i + 0.5) * ROAD.segment);
-  const b = track.slopeAt((i + 1.5) * ROAD.segment);
+  const a = course.slopeAt((i + 0.5) * ROAD.segment);
+  const b = course.slopeAt((i + 1.5) * ROAD.segment);
   return (a + (b - a) * (t - i)) * ROAD.cameraPitch;
 }

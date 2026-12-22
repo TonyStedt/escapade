@@ -5,8 +5,7 @@ import { SPIN_FRAMES, spinFrame } from '../gfx/carmodel';
 import { CAR_Y, drawShadow, puffFrame, type Puff } from '../gfx/effects';
 import type { Framebuffer } from '../gfx/framebuffer';
 import { C, LAMP, TREAD } from '../gfx/palette';
-import { VERGE } from '../road/road';
-import type { Track } from '../road/track';
+import type { Course } from '../road/course';
 import type { Hit } from '../world/scenery';
 import { type Crash, crashInto, MODEL_Y, spinOut, towardsRoad } from './crash';
 
@@ -20,8 +19,10 @@ const SHAKE = [0, 1, -1, 0, 2, 0, -1, 1] as const;
 
 /** The player's car: engine, gears, steering and grip. */
 export class Player {
-  /** Position across the road, in u from the centre. */
+  /** Position across the road, in u from the course's reference line. */
   x = 0;
+  /** Centre of the road the car is on or next to. */
+  roadX = 0;
   /** Distance driven, in u. */
   distance = 0;
   /** Direction the road has turned since the start, in radians. */
@@ -76,9 +77,16 @@ export class Player {
     if (this.crash) return;
     this.struckZ = z;
     // The way past is on the side of the road.
-    const clear = reach + (this.x - x) * towardsRoad(this.x) * -1;
+    const clear = reach + (this.x - x) * towardsRoad(this) * -1;
     if (this.speed < CRASH.spinSpeed) this.distance = z - ROAD.nearZ - 1; // stop in front of it
     this.crash = crashInto(this, clear);
+  }
+
+  /** The course's reference line moved: change sideways positions by this much. */
+  shift(dx: number): void {
+    this.x += dx;
+    this.roadX += dx;
+    this.crash?.shift(dx);
   }
 
   /**
@@ -101,12 +109,13 @@ export class Player {
     this.skidSpeed = away * TRAFFIC.skidSpeed;
   }
 
-  update(controls: Controls, track: Track): void {
+  update(controls: Controls, course: Course): void {
     this.frame++;
     this.previousZ = this.carZ;
+    this.roadX = course.nearestRoad(this.carZ, this.x);
     if (this.crash) {
       if (this.crash.update(this)) this.restart();
-      this.move(track);
+      this.move(course);
       return;
     }
     this.steer = controls.steer;
@@ -115,14 +124,14 @@ export class Player {
     this.changeGear(controls);
     if (this.skidTimer > 0) this.skidTimer--;
     this.drive(this.skidTimer > 0 ? 0 : controls.accel);
-    this.move(track);
-    this.corner(track);
+    this.move(course);
+    this.corner(course);
   }
 
-  private move(track: Track): void {
+  private move(course: Course): void {
     const travelled = this.speed * CAR.distancePerKmh;
     this.distance += travelled;
-    this.heading += track.bendAt(this.distance) * travelled;
+    this.heading += course.bendAt(this.distance) * travelled;
   }
 
   /** Back in control after a crash: standing still, in LOW. */
@@ -185,9 +194,9 @@ export class Player {
   }
 
   /** Steering against the outward push of the curve, and which wheels are on the road. */
-  private corner(track: Track): void {
+  private corner(course: Course): void {
     const at = this.carZ;
-    const curve = track.curveAt(at);
+    const curve = course.curveAt(at);
     const grip = Math.min(1, this.speed / CAR.fullSteerSpeed);
     const push = curve * CAR.curvePush * (this.speed / CAR.topSpeed.high);
     const skidding = this.skidTimer > 0;
@@ -197,11 +206,10 @@ export class Player {
       this.skidSpeed *= TRAFFIC.skidDecay;
     }
 
-    const verge = track.edgeAt(at) + VERGE;
-    const limit = verge + CAR.maxStray;
-    this.x = Math.max(-limit, Math.min(limit, this.x));
-    this.leftOff = Math.abs(this.x - CAR.wheelX) > verge;
-    this.rightOff = Math.abs(this.x + CAR.wheelX) > verge;
+    const [min, max] = course.limitsAt(at, CAR.maxStray);
+    this.x = Math.max(min, Math.min(max, this.x));
+    this.leftOff = !course.paved(at, this.x - CAR.wheelX);
+    this.rightOff = !course.paved(at, this.x + CAR.wheelX);
 
     this.slipping =
       !this.offRoad &&
@@ -209,7 +217,7 @@ export class Player {
       Math.abs(this.steer) >= CAR.slipSteer &&
       Math.abs(curve) > 0.5;
 
-    const seen = track.slopeAt(at) * (1 - ROAD.cameraPitch);
+    const seen = course.slopeAt(at) * (1 - ROAD.cameraPitch);
     this.tilt = seen > TILT_SLOPE ? 1 : seen < -TILT_SLOPE ? -1 : 0;
   }
 

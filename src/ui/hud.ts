@@ -16,6 +16,8 @@ export interface HudState {
   revs: number;
   gear: Gear;
   auto: boolean;
+  /** 1 to 5. */
+  stage: number;
   /** Forks taken so far: false = left, true = right. */
   route: readonly boolean[];
 }
@@ -42,8 +44,14 @@ export function drawHud(fb: Framebuffer, s: HudState): void {
   // An A after the gear marks automatic gears.
   if (s.auto) fb.text('A', 94, 196, C.yellow);
 
-  fb.text(`STAGE ${s.route.length + 1}`, 256, 207, C.yellow);
+  fb.text(`STAGE ${s.stage}`, 256, 207, C.yellow);
   drawRouteMap(fb, 264, 172, s.route);
+}
+
+/** Shown for a while after each checkpoint. */
+export function drawExtendPlay(fb: Framebuffer, lastLap: number, frame: number): void {
+  if (frame % 16 < 11) fb.textCentered('EXTEND PLAY!', 64, C.yellow, 2);
+  fb.textCentered(`STAGE TIME ${formatLap(lastLap)}`, 88, C.white);
 }
 
 /** Rev counter: 20 steps, rising in height. */

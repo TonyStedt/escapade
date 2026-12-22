@@ -4,8 +4,8 @@ A faithful tribute to a classic 1986 sprite-scaling arcade driving game (referre
 "the original"). The full spec is in [SPEC-ESCAPADE.md](SPEC-ESCAPADE.md); read it before any phase
 of work. This file summarizes the conventions that apply to every change.
 
-**Status:** Phases 1-4 done (road engine, car handling, stage 1-1 scenery, crashes, traffic, scoring,
-clock). Phase 5 is next. Until checkpoints arrive, stage 1-1 repeats and a run ends when its 75 s are up.
+**Status:** Phases 1-5 done (road engine, car handling, crashes, traffic, scoring, clock, forks,
+checkpoints, stages 1-1 to 3-3). Phase 6 is next. Until then a stage without a next one repeats.
 
 ## Commands
 
@@ -44,13 +44,30 @@ clock). Phase 5 is next. Until checkpoints arrive, stage 1-1 repeats and a run e
 
 - Distances and widths are in road units (u). 1 u is one pixel wide on the bottom scanline, and
   30 u is 1 m. A lane is 112 u. The geometry is in `ROAD` in `src/core/config.ts`.
-- `Track` (`src/road/track.ts`) compiles a stage's sections to 120 u segments, smoothing curves,
-  slopes and widths where sections meet. Positions wrap at the end of the stage.
+- `Course` (`src/road/course.ts`) is the road of the whole run, made of 120 u segments. Stages are
+  added as they are reached, and distances count from the start of the run. Curves, slopes and widths
+  are smoothed where sections meet.
+- Positions across the road are measured from a **reference line**, which is the middle of the road
+  except where there are two roads. Never assume the road is at x = 0: use `nearestRoad`, `outerAt`,
+  `paved` and `lanesAt`.
 - `RoadView` (`src/road/road.ts`): `project()` works out what each scanline shows, near to far so
   crests hide what is behind them; `draw()` paints it. Things at distance d are drawn at scale
   `ROAD.nearZ / d`. Only slopes matter, not absolute heights, so stages always join.
 - Sky layers (`src/gfx/sky.ts`) follow the view's horizon and the car's `heading`.
 - Patterns too fine for their scanlines switch to an average colour, so they don't shimmer.
+
+## Forks and stages
+
+- Every stage with a next one ends in the same fork, built from `FORK` in `src/core/config.ts`: the
+  road widens to six lanes, then splits. `Run.takeFork` picks the side the car is on when it gets
+  there. `Course.choose` makes that road the reference line and returns how far everything near the
+  fork has to move sideways: player, traffic and scenery. The picture must not jump.
+- The next stage starts at its checkpoint, a little after the fork. That adds its time (99 at most),
+  even to a car coasting with a dead engine, and starts the colour fade (`src/gfx/backdrop.ts`).
+- A section with `median` is a dual carriageway.
+- A stage lists its road, scenery, `forkScenery`, `horizon` and the `colors` that differ from 1-1.
+  Register it in `src/world/stages/index.ts`; the fork signs take the names from there. Aim for a
+  clean run about 10 s under the time limit.
 
 ## Scenery
 
@@ -58,6 +75,8 @@ clock). Phase 5 is next. Until checkpoints arrive, stage 1-1 repeats and a run e
   `hit` (half the solid width in u, 0 = drive through).
 - Stages place them as rows in `scenery` (see `SceneryRow` in `src/world/stages/types.ts`). `gap` is
   measured from the outer edge of the rumble strip. Keep objects on the sand where there is sea.
+- Things that span the road (arches, signs) have `legs` and are placed with `side: 'median'`.
+- Big objects need a `gap` larger than their `hit`, or they reach onto the road.
 - Bend arrows stand on the outside of the bend. The sprite points right; use `flip: true` for left.
   Never mirror sprites with text.
 - `Scenery` (`src/world/scenery.ts`) and `Traffic` hand over `SceneSprite`s (`src/gfx/scene.ts`).
@@ -124,7 +143,7 @@ clock). Phase 5 is next. Until checkpoints arrive, stage 1-1 repeats and a run e
 
 ## Clock and phases
 
-- `Game.phase` is `driving`, then `coasting` once time is up (engine dead, steering and brakes still
+- `Game` holds the current `Run` (`src/game.ts`). `Run.phase` is `driving`, then `coasting` once time is up (engine dead, steering and brakes still
   work), then `over` when the car has stopped. Enter starts a new run.
 
 ## Input
@@ -136,6 +155,7 @@ clock). Phase 5 is next. Until checkpoints arrive, stage 1-1 repeats and a run e
 ## Debugging
 
 - In dev builds, `window.game`, `window.fb` and `window.input` are available in the console.
+- `?stage=2-2` in the address starts at that stage (dev builds only).
 
 ## Controls (current)
 

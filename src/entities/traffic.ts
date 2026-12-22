@@ -4,7 +4,7 @@ import type { Rng } from '../core/rng';
 import type { SceneSprite } from '../gfx/scene';
 import { VEHICLES, type VehicleType, vehicleView } from '../gfx/vehicles';
 import type { RoadView } from '../road/road';
-import type { Track } from '../road/track';
+import type { Course } from '../road/course';
 import type { Player } from './player';
 
 const TYPES: readonly VehicleType[] = ['bubble', 'wedge', 'notch', 'cruiser', 'truck'];
@@ -45,7 +45,7 @@ export class Traffic {
   private pause: number = TRAFFIC.firstSpawn;
 
   constructor(
-    private readonly track: Track,
+    private readonly course: Course,
     private readonly rng: Rng,
   ) {}
 
@@ -60,7 +60,8 @@ export class Traffic {
       this.touch(v, player, before, after);
       if (!v.passed && after < 0 && !player.crash) {
         v.passed = true;
-        overtakes++;
+        // Cars on the other side of a fork don't count.
+        if (Math.abs(v.x - player.x) < TRAFFIC.lost) overtakes++;
       }
     }
     this.remove(player, limit);
@@ -78,12 +79,28 @@ export class Traffic {
         ahead > TRAFFIC.farthest ||
         ahead < -TRAFFIC.behind ||
         v.waiting > TRAFFIC.maxWait ||
+        v.z >= this.course.end ||
+        this.lost(v) ||
         (returning && room-- <= 0)
       ) {
         this.vehicles.splice(i, 1);
       } else {
         v.inView = v.z > player.distance;
       }
+    }
+  }
+
+  /** On a road that has ended, after the player took the other one. */
+  private lost(v: Vehicle): boolean {
+    return Math.abs(v.x - this.course.nearestRoad(v.z, v.x)) > TRAFFIC.lost;
+  }
+
+  /** The course's reference line moved: change sideways positions by this much. */
+  shift(move: (z: number) => number): void {
+    for (const v of this.vehicles) {
+      const dx = move(v.z);
+      v.x += dx;
+      v.lane += dx;
     }
   }
 
@@ -95,7 +112,8 @@ export class Traffic {
     if (this.pause > 0 || inView >= limit || fastest < TRAFFIC.cruise.min) return;
 
     const z = player.carZ + TRAFFIC.spawnAt;
-    const free = this.lanesAt(z).filter((x) => this.laneFree(x, z, TRAFFIC.spawnGap));
+    if (z >= this.course.end) return;
+    const free = this.course.lanesAt(z).filter((x) => this.laneFree(x, z, TRAFFIC.spawnGap));
     if (free.length === 0) return;
     const type = this.rng.pick(TYPES);
     const cruise = this.rng.range(TRAFFIC.cruise.min, Math.floor(fastest));
@@ -123,7 +141,7 @@ export class Traffic {
     if (v.patience > 0) v.patience--;
 
     // The road may have become wider or narrower.
-    const lanes = this.lanesAt(v.z);
+    const lanes = this.course.lanesAt(v.z);
     v.lane = lanes.reduce((best, x) => (Math.abs(x - v.lane) < Math.abs(best - v.lane) ? x : best));
 
     const gap = player.carZ - v.z;
@@ -140,11 +158,16 @@ export class Traffic {
     if (behindPlayer) target = Math.min(target, player.speed * Math.min(1, gap / TRAFFIC.stopGap - 0.5));
     v.waiting = behindPlayer && v.speed < TRAFFIC.slowest ? v.waiting + 1 : 0;
     v.speed = approach(v.speed, Math.max(0, target), target < v.speed ? TRAFFIC.brake : TRAFFIC.accel);
+    const from = v.z;
     v.z += v.speed * CAR.distancePerKmh;
+    const drift = this.course.drift(from, v.z, v.x);
+    v.x += drift;
+    v.lane += drift;
 
     if (Math.abs(v.shove) > 0.2) {
-      const limit = this.track.edgeAt(v.z);
-      v.x = Math.max(-limit, Math.min(limit, v.x + v.shove));
+      const road = this.course.nearestRoad(v.z, v.x);
+      const limit = this.course.edgeAt(v.z);
+      v.x = Math.max(road - limit, Math.min(road + limit, v.x + v.shove));
       v.shove *= TRAFFIC.shoveDecay;
     } else {
       v.x = approach(v.x, v.lane, TRAFFIC.laneRate);
@@ -184,13 +207,6 @@ export class Traffic {
     );
   }
 
-  /** Lane centres, left to right. */
-  private lanesAt(z: number): number[] {
-    const edge = this.track.edgeAt(z);
-    const n = Math.max(1, Math.round((edge * 2) / ROAD.lane));
-    return Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * ROAD.lane);
-  }
-
   /** Contact between a vehicle and the player. `before` and `after` are the gap last frame and now. */
   private touch(v: Vehicle, player: Player, before: number, after: number): void {
     const def = VEHICLES[v.type];
@@ -216,12 +232,13 @@ export class Traffic {
     const out: SceneSprite[] = [];
     for (const v of this.vehicles) {
       if (v.z <= from || v.z > to) continue;
-      const at = road.place(this.track, v.z, v.x);
+      const at = road.place(this.course, v.z, v.x);
       if (!at) continue;
       // Which side shows depends on where the vehicle is as much as where it points.
       const bearing = (at.x - road.centerX) / (at.scale * (v.z - road.cameraZ));
+      const drift = this.course.drift(v.z, v.z + 1, v.x);
       const steer = v.shove !== 0 && Math.abs(v.shove) > 0.2 ? v.shove * 0.04 : 0;
-      const { sprite, flip, origin } = vehicleView(v.type, v.paint, Math.atan(at.heading) - Math.atan(bearing) + steer);
+      const { sprite, flip, origin } = vehicleView(v.type, v.paint, Math.atan(at.heading + drift) - Math.atan(bearing) + steer);
       out.push({ z: v.z, sprite, at, size: 1, flip, drop: origin });
     }
     return out;

@@ -10,6 +10,8 @@ import { type Person, sittingFrame, tumbleFrame } from '../gfx/people';
 export interface Wreck {
   x: number;
   speed: number;
+  /** Centre of the road it is on or next to. */
+  readonly roadX: number;
 }
 
 /**
@@ -22,6 +24,8 @@ export interface Crash {
   /** Advance one frame. Returns true when it is over. */
   update(car: Wreck): boolean;
   draw(fb: Framebuffer, cameraX: number): void;
+  /** The reference line moved: sideways positions change by this much. */
+  shift(dx: number): void;
 }
 
 /**
@@ -39,8 +43,8 @@ export function spinOut(car: Wreck, impactSpeed: number): Crash {
   return new Spin(car, impactSpeed);
 }
 
-/** Direction back to the road from wherever the car is. */
-export const towardsRoad = (x: number) => (x > 0 ? -1 : 1);
+/** Direction back to the middle of the road from wherever the car is. */
+export const towardsRoad = (car: Wreck) => (car.x > car.roadX ? -1 : 1);
 /** 0 to 1, fast at first. */
 const easeOut = (t: number) => 1 - (1 - t) ** 2;
 /** Height of a hop, 0 at both ends and 1 in the middle. */
@@ -58,9 +62,11 @@ class Bump implements Crash {
 
   constructor(car: Wreck, clear: number) {
     this.height = 5 + car.speed / 9;
-    this.slide = (towardsRoad(car.x) * Math.min(clear, CRASH.bumpPush)) / CRASH.bumpFrames;
+    this.slide = (towardsRoad(car) * Math.min(clear, CRASH.bumpPush)) / CRASH.bumpFrames;
     car.speed = 0;
   }
+
+  shift(): void {}
 
   update(car: Wreck): boolean {
     car.x += this.slide;
@@ -87,15 +93,17 @@ class Spin implements Crash {
     this.from = car.speed;
     this.turns = impactSpeed <= CRASH.doubleSpinSpeed ? 1 : 2;
     this.frames = CRASH.spinFrames[this.turns - 1];
-    this.side = towardsRoad(car.x);
+    this.side = towardsRoad(car);
   }
+
+  shift(): void {}
 
   update(car: Wreck): boolean {
     this.frame++;
     const left = 1 - this.frame / this.frames;
     car.speed = this.from * left;
     // Stop sliding once the car is well on the road.
-    if (car.x * this.side < -CRASH.slideStop) car.x += this.side * CRASH.spinSlide * left;
+    if ((car.x - car.roadX) * this.side < -CRASH.slideStop) car.x += this.side * CRASH.spinSlide * left;
     return this.frame >= this.frames;
   }
 
@@ -120,13 +128,20 @@ class Roll implements Crash {
   private frame = 0;
   private readonly from: number;
   private readonly side: number;
-  /** Where the car came to rest, in u from the centre of the road. */
-  private restX = 0;
+  /** Where the car came to rest, and the middle of the road there. */
+  private restX: number;
+  private roadX: number;
 
   constructor(car: Wreck) {
     this.from = car.speed;
-    this.side = towardsRoad(car.x);
+    this.side = towardsRoad(car);
     this.restX = car.x;
+    this.roadX = car.roadX;
+  }
+
+  shift(dx: number): void {
+    this.restX += dx;
+    this.roadX += dx;
   }
 
   update(car: Wreck): boolean {
@@ -135,11 +150,12 @@ class Roll implements Crash {
     if (this.frame <= ROLLING) {
       const left = 1 - this.frame / ROLLING;
       car.speed = this.from * left;
-      if (car.x * this.side < -CRASH.slideStop) car.x += this.side * CRASH.rollSlide * left;
+      if ((car.x - car.roadX) * this.side < -CRASH.slideStop) car.x += this.side * CRASH.rollSlide * left;
       this.restX = car.x;
+      this.roadX = car.roadX;
     } else if (pan > 0) {
       const t = pan / CRASH.panFrames;
-      car.x = this.restX * (1 - t * t * (3 - 2 * t));
+      car.x = this.restX + (this.roadX - this.restX) * t * t * (3 - 2 * t);
     }
     return pan >= CRASH.panFrames;
   }

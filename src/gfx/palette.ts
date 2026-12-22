@@ -3,7 +3,7 @@
  * changing an entry at runtime recolours everything drawn with it (palette
  * animation, and later the fades between stages).
  */
-const COLORS = {
+export const COLORS = {
   /** Index 0 is transparent in sprites. On screen it is the backdrop. */
   none: '#000000',
   black: '#000000',
@@ -28,6 +28,8 @@ const COLORS = {
   cloudShade: '#c0e0f8',
   hillFar: '#78a8d0',
   hillNear: '#5890a0',
+  /** Snow on the mountains. */
+  hillCap: '#f0f8ff',
 
   // Ground and road. `Far` is used near the horizon, where bands would shimmer.
   groundA: '#f0d890',
@@ -68,6 +70,20 @@ const COLORS = {
   paintTeal: '#20c0b0',
   paintYellow: '#ffd020',
   ink: '#181830',
+  stoneLight: '#e0d8c4',
+  stone: '#b8ac98',
+  stoneDark: '#847868',
+  cliffLight: '#e89860',
+  cliff: '#c86c3c',
+  cliffDark: '#8c4024',
+  cliffShade: '#602818',
+  pineLight: '#48a068',
+  pine: '#287048',
+  pineDark: '#104030',
+  snow: '#f8fcff',
+  snowShade: '#b8cce4',
+  sand: '#f8e4a8',
+  lampShade: '#a81c14',
 
   // People out of the car.
   jeans: '#3858a8',
