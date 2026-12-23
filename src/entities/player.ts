@@ -1,4 +1,4 @@
-import { CAR, CRASH, PULL, ROAD, SCREEN_W, TRAFFIC } from '../core/config';
+import { CAR, CRASH, PULL, ROAD, SCREEN_W, START, TRAFFIC } from '../core/config';
 import { approach, type Controls } from '../core/input';
 import { carFrame, MAX_TURN } from '../gfx/car';
 import { SPIN_FRAMES, spinFrame } from '../gfx/carmodel';
@@ -54,6 +54,8 @@ export class Player {
   private shiftTimer = 0;
   private spinTimer = 0;
   private launching = false;
+  /** Revs of the engine by itself, while the car waits for the start. */
+  private idle = 0;
   /** Sliding sideways after contact with traffic: frames left and sideways speed. */
   private skidTimer = 0;
   private skidSpeed = 0;
@@ -62,6 +64,11 @@ export class Player {
 
   /** Engine revs, 0 to 1. Can go past 1 just after changing down. */
   get revs(): number {
+    return Math.max(this.wheelRevs, this.idle);
+  }
+
+  /** Revs that belong to the speed and gear. */
+  private get wheelRevs(): number {
     return this.speed / this.ratio;
   }
 
@@ -129,8 +136,26 @@ export class Player {
     this.skidSpeed = away * TRAFFIC.skidSpeed;
   }
 
+  /** Standing at the start: the engine can be revved, but the car stays where it is. */
+  wait(controls: Controls): void {
+    this.changeGear(controls);
+    this.throttle = controls.accel;
+    this.idle = approach(this.idle, controls.accel, controls.accel > this.idle ? START.revUp : START.revDown);
+  }
+
+  /** The engine's revs as the car rolls up to the start. */
+  rollIn(revs: number): void {
+    this.idle = revs;
+  }
+
+  /** The lights are green. Too many revs spin the wheels. */
+  launch(): void {
+    if (this.idle > START.spinRevs) this.spinTimer = START.spinFrames;
+  }
+
   update(controls: Controls, course: Course): void {
     this.frame++;
+    this.idle = approach(this.idle, 0, START.revDown);
     this.previousZ = this.carZ;
     this.roadX = course.nearestRoad(this.carZ, this.x);
     this.throttle = 0;
@@ -179,7 +204,7 @@ export class Player {
     if (next !== this.gear) {
       this.gear = next;
       this.shiftTimer = CAR.shiftFrames;
-      if (this.revs >= CAR.spinRevs && controls.accel >= CAR.spinThrottle) {
+      if (this.wheelRevs >= CAR.spinRevs && controls.accel >= CAR.spinThrottle) {
         this.spinTimer = CAR.spinFrames + CAR.shiftFrames;
       }
     }
@@ -205,12 +230,12 @@ export class Player {
 
     if (this.brakeLevel >= 0) {
       this.speed = approach(this.speed, 0, CAR.coast + CAR.brake[this.brakeLevel]);
-    } else if (this.revs > demand) {
+    } else if (this.wheelRevs > demand) {
       this.speed = approach(this.speed, demand * this.ratio, CAR.coast);
     } else if (this.shiftTimer === 0) {
       const boost = this.speed < CAR.launchSpeed ? 2 : 1;
       const grip = this.spinTimer > 0 ? CAR.spinGrip : 1;
-      const pull = CAR.accel[this.gear] * pullAt(this.revs) * boost * grip;
+      const pull = CAR.accel[this.gear] * pullAt(this.wheelRevs) * boost * grip;
       this.speed = approach(this.speed, demand * this.ratio, pull);
     }
   }

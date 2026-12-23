@@ -1,11 +1,17 @@
 import { AudioEngine } from './audio/audio';
 import { SoundDirector } from './audio/director';
-import { song, type SongName } from './audio/songs';
+import { FPS } from './core/config';
 import { Display } from './core/display';
+import type { Result } from './core/highscores';
 import { Input } from './core/input';
 import { startLoop } from './core/loop';
-import { Game } from './game';
+import { Flow } from './flow';
 import { Framebuffer } from './gfx/framebuffer';
+import { C } from './gfx/palette';
+import { CourseMap } from './ui/coursemap';
+import { Initials } from './ui/initials';
+import { MusicSelect } from './ui/musicselect';
+import { ScoreTable } from './ui/scoretable';
 import { findStage } from './world/stages';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#screen');
@@ -17,37 +23,45 @@ const input = new Input();
 // In dev builds, ?stage=2-1 starts at that stage, and ?goal=c just before that goal.
 const options = new URLSearchParams(import.meta.env.DEV ? location.search : '');
 const goal = 'abcde'.indexOf(options.get('goal')?.toLowerCase() || '-') + 1;
-const game = new Game(input, findStage(goal ? `5-${goal}` : (options.get('stage') ?? '')), goal > 0);
+const first = findStage(goal ? `5-${goal}` : (options.get('stage') ?? ''));
+const flow = new Flow(input, first ? { first, atGoal: goal > 0 } : null);
 const audio = new AudioEngine();
 const director = new SoundDirector(audio);
+/** Frames left to show whether the sound is on. */
+let soundNotice = 0;
 
 startLoop({
   update: () => {
     input.poll();
+    if (soundNotice > 0) soundNotice--;
     if (input.pressed('mute')) {
       audio.toggleMute();
-      game.notify(audio.muted ? 'SOUND OFF' : 'SOUND ON');
+      soundNotice = 2.5 * FPS;
     }
-    game.update();
-    audio.setPaused(game.paused);
-    if (!game.paused) director.update(game);
+    flow.update();
+    audio.setPaused(flow.paused);
+    if (!flow.paused) director.update(flow);
   },
   render: () => {
-    game.render(fb);
+    flow.render(fb);
+    if (soundNotice > 0) {
+      fb.rect(120, 34, 80, 12, C.ink);
+      fb.textCentered(audio.muted ? 'SOUND OFF' : 'SOUND ON', 36, C.white);
+    }
     display.present(fb);
   },
 });
 
 if (import.meta.env.DEV) {
   // Expose the game for inspection from the browser console.
-  Object.assign(window, { game, fb, input, audio, director });
-  // Keys 1 to 3 change the driving song and 4 plays the calm one, until there is a music select screen.
-  window.addEventListener('keydown', ({ code }) => {
-    const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(code);
-    if (n < 0) return;
-    if (n < 3) director.choose(n);
-    else audio.music('names');
-    const name: SongName = n < 3 ? director.song : 'names';
-    game.notify(song(name).title);
-  });
+  Object.assign(window, { flow, fb, input, audio, director });
+  // ?screen=music, map, initials or scores goes straight to that screen, with a made-up run.
+  const sample: Result = { score: 23_456_780, route: [false, true, true, false], stage: 5, goal: 'C', time: 19_234 };
+  const show = {
+    music: () => new MusicSelect(input, 0),
+    map: () => new CourseMap(input, sample),
+    initials: () => new Initials(input, sample, 0, ''),
+    scores: () => new ScoreTable(flow.scores.entries, 2, input),
+  }[options.get('screen') ?? ''];
+  if (show) flow.go(show);
 }

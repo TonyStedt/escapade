@@ -34,7 +34,7 @@ const PAD_BUTTONS: Partial<Record<number, Key>> = {
 const PAD_BRAKE = 6; // left trigger
 const PAD_ACCEL = 7; // right trigger
 
-/** What the game reads each frame. The attract-mode demo will implement this too. */
+/** What the game reads each frame. The Autopilot of the attract mode implements this too. */
 export interface Controls {
   /** -1 (full left) to 1 (full right). */
   readonly steer: number;
@@ -45,11 +45,17 @@ export interface Controls {
   pressed(action: Action): boolean;
 }
 
+/** For menus: also the wheel and pedals as they are held, without the ramps of the keys, so that every tap counts. */
+export interface MenuControls extends Controls {
+  readonly raw: { readonly steer: number; readonly accel: number; readonly brake: number };
+}
+
 /** Collects keyboard and gamepad state. Call poll() once per simulation frame. */
-export class Input implements Controls {
+export class Input implements MenuControls {
   steer = 0;
   accel = 0;
   brake = 0;
+  raw = { steer: 0, accel: 0, brake: 0 };
 
   private readonly keys = new Set<Key>();
   /** Pressed since the last poll, so taps shorter than a frame still count. */
@@ -88,6 +94,11 @@ export class Input implements Controls {
       const returning = dir === 0 || dir * this.steer < 0;
       this.steer = approach(this.steer, dir, returning ? KEY_RAMP.steerOut : KEY_RAMP.steerIn);
     }
+    this.raw = {
+      steer: dir || pad.steer,
+      accel: next.has('accel') ? 1 : pad.accel,
+      brake: next.has('brake') ? 1 : pad.brake,
+    };
     this.accel = pedal(this.accel, next.has('accel'), pad.accel);
     this.brake = pedal(this.brake, next.has('brake'), pad.brake);
   }

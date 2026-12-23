@@ -3,9 +3,14 @@ import { LOW_TIME } from '../core/rules';
 import { ENDINGS } from '../entities/endings';
 import type { Player } from '../entities/player';
 import type { Vehicle } from '../entities/traffic';
-import type { Game, Run } from '../game';
+import type { Flow } from '../flow';
+import { Game, type Run } from '../game';
+import { CourseMap } from '../ui/coursemap';
+import { Initials } from '../ui/initials';
+import { MusicSelect } from '../ui/musicselect';
+import type { Screen } from '../ui/screen';
 import { type Ambience, SILENCE, type Sounds } from './audio';
-import { DRIVING_SONGS, type SongName } from './songs';
+import { DRIVING_SONGS } from './songs';
 
 /** After GAME OVER, the calm song starts once the jingle is over. In frames. */
 const CALM_AFTER = 170;
@@ -30,35 +35,62 @@ const CROWD_FROM = 260;
  * frame with the one before, so the game itself knows nothing about sound.
  */
 export class SoundDirector {
-  private run: Run | null = null;
-  private track = 0;
+  private screen: Screen | null = null;
+  private attract = true;
   private before = snapshot(null);
   private sinceOver = 0;
+  /** Of the screen on show: what was last heard. */
+  private position = 0;
+  private picked = 0;
 
   constructor(private readonly sounds: Sounds) {}
 
-  get song(): SongName {
-    return DRIVING_SONGS[this.track];
-  }
-
-  /** Drive to another song. */
-  choose(track: number): void {
-    this.track = track % DRIVING_SONGS.length;
-    this.sounds.music(this.song);
-  }
-
   /** Call after each update of the game, but not while it is paused. */
-  update({ run }: Game): void {
-    if (run !== this.run) {
-      // Each run has the next song, until there is a music select screen.
-      if (this.run) this.track = (this.track + 1) % DRIVING_SONGS.length;
-      this.run = run;
-      this.before = snapshot(run);
-      this.sinceOver = 0;
-      this.sounds.music(this.song);
+  update({ screen, attract, track }: Flow): void {
+    const { sounds } = this;
+    if (screen !== this.screen) {
+      if (this.attract && !attract && screen instanceof MusicSelect) sounds.play('begin');
+      this.enter(screen, attract, track);
     }
-    this.listen(run);
-    this.sounds.ambience(ambience(run));
+    this.screen = screen;
+    this.attract = attract;
+
+    let around = SILENCE;
+    if (screen instanceof Game) {
+      this.listen(screen.run);
+      around = ambience(screen.run);
+    } else if (screen instanceof MusicSelect) {
+      around = { ...SILENCE, waves: 1 };
+      if (screen.track !== this.position) sounds.play('tune');
+      this.position = screen.track;
+      if (screen.done && this.picked === 0) {
+        this.picked = 1;
+        sounds.play('pick');
+        sounds.music(null);
+      } else if (!screen.done) sounds.music(DRIVING_SONGS[screen.track]);
+    } else if (screen instanceof CourseMap) {
+      if (screen.passed > this.position) sounds.play('tick');
+      this.position = screen.passed;
+    } else if (screen instanceof Initials) {
+      if (screen.picked > this.picked) sounds.play('pick');
+      else if (screen.at !== this.position) sounds.play('tick');
+      this.position = screen.at;
+      this.picked = screen.picked;
+    }
+    sounds.ambience(around);
+  }
+
+  /** Another screen has come up: choose its music. The demo and the title are silent. */
+  private enter(screen: Screen, attract: boolean, track: number): void {
+    this.picked = 0;
+    this.position = screen instanceof MusicSelect ? screen.track : screen instanceof Initials ? screen.at : 0;
+    if (screen instanceof Game) {
+      this.before = snapshot(screen.run);
+      this.sinceOver = 0;
+      this.sounds.music(DRIVING_SONGS[track]);
+    } else if (attract) this.sounds.music(null);
+    // From the map to the table.
+    else if (!(screen instanceof MusicSelect)) this.sounds.music('names');
   }
 
   /** Start sounds for whatever has just happened. */
@@ -72,6 +104,8 @@ export class SoundDirector {
     // Every crash ends in LOW without anyone touching the lever.
     if (now.gear !== before.gear && !before.crash) sounds.play('gear');
     if (now.leg !== before.leg) sounds.play('checkpoint');
+    if (now.lights > before.lights) sounds.play('signal');
+    if (now.phase === 'driving' && before.phase === 'ready') sounds.play('go');
 
     if (run.finale) {
       this.finish(run.finale, before);
@@ -111,6 +145,7 @@ function snapshot(run: Run | null) {
     crash: player?.crash?.kind,
     skid: player?.skidding ?? 0,
     gear: player?.gear,
+    lights: run?.start?.lights ?? 0,
   };
 }
 type Snapshot = ReturnType<typeof snapshot>;

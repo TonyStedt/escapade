@@ -1,11 +1,13 @@
-import { CAR, FINISH, FORK, FPS, ROAD, UNITS_PER_M } from './core/config';
+import { CAR, FINISH, FORK, FPS, ROAD, SCREENS, START, UNITS_PER_M } from './core/config';
+import type { Result } from './core/highscores';
 import type { Controls } from './core/input';
-import { Rng } from './core/rng';
+import type { Rng } from './core/rng';
 import { LOW_TIME, MAX_TIME, timeLimit, trafficLimit } from './core/rules';
 import { drivingScore, SCORES } from './core/scores';
 import type { GoalName } from './entities/endings';
 import { Finale } from './entities/finale';
 import { Player } from './entities/player';
+import { StartSequence } from './entities/start';
 import { Traffic } from './entities/traffic';
 import { Backdrop } from './gfx/backdrop';
 import type { Framebuffer } from './gfx/framebuffer';
@@ -20,19 +22,27 @@ import { FIRST_STAGE, nextStage } from './world/stages';
 import type { StageDef } from './world/stages/types';
 
 /**
+ * ready    at the start: waiting for the lights
  * driving  the clock is running
  * coasting time is up: the engine is dead and the car rolls to a stop
  * over     the car has stopped
  * goal     past the finish line: the finale runs
  */
-type Phase = 'driving' | 'coasting' | 'over' | 'goal';
+type Phase = 'ready' | 'driving' | 'coasting' | 'over' | 'goal';
 
 /** How long the message after a checkpoint shows, in frames (about 4 s in the original). */
 const BANNER = 240;
-/** How long a notice shows, in frames. */
-const NOTICE = 150;
 /** For testing: how far before the goal to start, in metres. */
 const TEST_RUN_UP = 180;
+
+export interface RunOptions {
+  first?: StageDef;
+  rng: Rng;
+  /** Begin with the start sequence; otherwise the clock runs at once. */
+  start?: boolean;
+  /** Start just before the goal, for testing. */
+  atGoal?: boolean;
+}
 
 /** One drive through the route tree. */
 export class Run {
@@ -53,13 +63,14 @@ export class Run {
   /** Time of the whole run, in frames. */
   total = 0;
   banner = 0;
+  /** The start, until the car has left it behind. */
+  start: StartSequence | null = null;
   /** Set when the car crosses the finish line. */
   finale: Finale | null = null;
   /** The stage being driven. The next one starts at its checkpoint. */
   leg: Leg;
 
-  /** @param atGoal start just before the goal, for testing */
-  constructor(first: StageDef, rng: Rng, atGoal: boolean) {
+  constructor({ first = FIRST_STAGE, rng, start, atGoal }: RunOptions) {
     this.traffic = new Traffic(this.course, rng);
     this.backdrop = new Backdrop(first);
     this.leg = this.add(first);
@@ -68,6 +79,22 @@ export class Run {
     const [level, branch] = first.id.split('-').map(Number);
     for (let i = 1; i < level; i++) this.route.push(i > level - branch);
     if (atGoal) this.player.distance = this.leg.goal - TEST_RUN_UP * UNITS_PER_M;
+    if (start) {
+      this.start = new StartSequence(this.player.carZ);
+      this.phase = 'ready';
+    }
+  }
+
+  get result(): Result {
+    const stage = Number(this.leg.stage.id[0]);
+    return {
+      score: this.score,
+      // A fork taken without reaching the checkpoint after it doesn't count.
+      route: this.route.slice(0, stage - 1),
+      stage,
+      goal: this.finale?.goal ?? null,
+      time: this.total,
+    };
   }
 
   private add(stage: StageDef): Leg {
@@ -123,23 +150,24 @@ export class Run {
   }
 }
 
+/** A run being played: by the player, or by the computer in the attract mode. */
 export class Game {
   readonly road = new RoadView();
-  run: Run;
+  readonly run: Run;
   paused = false;
-  private notice = { text: '', left: 0 };
+  /** The player has seen the end of the run. */
+  done = false;
   private frame = 0;
-  /** Shared by all runs, so that each one gets different traffic. */
-  private readonly rng = new Rng();
+  /** Frames since GAME OVER or the end of the ending. */
+  private sinceEnd = 0;
   /** The player's controls without the engine. */
   private readonly deadEngine: Controls;
 
   constructor(
     private readonly controls: Controls,
-    private readonly first: StageDef = FIRST_STAGE,
-    private readonly atGoal = false,
+    options: RunOptions,
   ) {
-    this.run = new Run(first, this.rng, atGoal);
+    this.run = new Run(options);
     this.deadEngine = {
       get steer() {
         return controls.steer;
@@ -152,21 +180,28 @@ export class Game {
     };
   }
 
-  /** Show a short message for a moment. */
-  notify(text: string): void {
-    this.notice = { text, left: NOTICE };
-  }
-
   update(): void {
-    if (this.notice.left > 0) this.notice.left--;
     if (this.run.phase === 'over') this.paused = false;
     else if (this.controls.pressed('pause')) this.paused = !this.paused;
     if (this.paused) return;
     this.frame++;
-    if ((this.run.phase === 'over' || this.run.finale?.playing) && this.controls.pressed('start')) this.restart();
-
     const { run } = this;
-    const { player, finale } = run;
+    const { player, finale, start } = run;
+    if (run.phase === 'over' || finale?.over) this.sinceEnd++;
+    const canLeave = run.phase === 'over' || finale?.playing === true;
+    if (this.sinceEnd > SCREENS.gameOver || (canLeave && this.controls.pressed('start'))) this.done = true;
+
+    if (start) {
+      start.update();
+      if (player.distance > START.gantry) run.start = null;
+    }
+    if (run.phase === 'ready' && start) {
+      if (!start.parked) player.rollIn(start.rollRevs);
+      else player.wait(this.controls);
+      if (!start.green) return;
+      player.launch();
+      run.phase = 'driving';
+    }
     if (finale) {
       player.update(finale.controls, run.course);
       run.traffic.leave(player);
@@ -195,13 +230,8 @@ export class Game {
     if (run.clock === 0 && !run.finale) run.phase = player.speed === 0 && !player.crash ? 'over' : 'coasting';
   }
 
-  private restart(): void {
-    const { autoGear } = this.run.player;
-    this.run = new Run(this.first, this.rng, this.atGoal);
-    this.run.player.autoGear = autoGear;
-  }
-
-  render(fb: Framebuffer): void {
+  /** @param hud draw the instruments and messages too */
+  render(fb: Framebuffer, hud = true): void {
     const { road, run } = this;
     const { player, course, backdrop, finale } = run;
     backdrop.apply(fb);
@@ -213,6 +243,7 @@ export class Game {
     const sprites = byDistance([
       ...run.scenery.sprites(road, player.distance, end, this.frame),
       ...run.traffic.sprites(road, player.distance, end),
+      ...(run.start?.sprites(road, course) ?? []),
       ...(finale?.sprites(road, course) ?? []),
     ]);
     const beyond = sprites.findIndex((s) => s.z > player.carZ);
@@ -220,9 +251,19 @@ export class Game {
     const onTop = player.crash?.onTop ?? false;
     drawScene(fb, sprites.slice(split));
     if (finale) finale.drawCar(fb);
+    else if (run.start && !run.start.parked) run.start.drawCar(fb);
     else if (!onTop) player.draw(fb);
     drawScene(fb, sprites.slice(0, split));
 
+    if (hud) this.drawHud(fb);
+    if (onTop && !finale) player.draw(fb);
+    finale?.overlay(fb);
+    if (hud) this.drawMessages(fb);
+  }
+
+  private drawHud(fb: Framebuffer): void {
+    const { run } = this;
+    const { player, finale } = run;
     // Rounded up, so that 0 shows only when time is up.
     const time = Math.ceil(finale ? finale.tenths / 10 : run.clock / FPS);
     drawHud(fb, {
@@ -236,17 +277,13 @@ export class Game {
       auto: player.autoGear,
       stage: Number(run.leg.stage.id[0]),
       route: run.route,
-      finished: finale !== null,
+      topOnly: finale !== null || run.start?.parked === false,
     });
-    if (onTop && !finale) player.draw(fb);
-    finale?.overlay(fb);
-    this.drawMessages(fb);
   }
 
   private drawMessages(fb: Framebuffer): void {
     const { run } = this;
     const { finale } = run;
-    if (this.notice.left > 0) fb.textCentered(this.notice.text, 36, C.white);
     if (this.paused) fb.textCentered('PAUSED', 80, C.white, 2);
     else if (finale?.over) drawResult(fb, run.total, this.frame);
     else if (finale && !finale.playing) drawGoal(fb, finale.bonus, this.frame);
@@ -254,6 +291,9 @@ export class Game {
     else if (run.phase === 'over') {
       fb.textCentered('GAME OVER', 72, C.white, 2);
       if (this.frame % 60 < 40) fb.textCentered('PRESS ENTER', 100, C.yellow);
-    } else if (run.banner > 0) drawExtendPlay(fb, run.lastLap, run.banner);
+    } else if (run.start?.green) {
+      if (run.start.frame < START.go + START.goShown) fb.textCentered('GO!', 40, C.green, 3);
+    } else if (run.start?.parked) fb.textCentered('GET READY', 40, C.yellow, 2);
+    else if (run.banner > 0) drawExtendPlay(fb, run.lastLap, run.banner);
   }
 }

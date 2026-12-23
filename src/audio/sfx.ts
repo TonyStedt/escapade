@@ -65,6 +65,21 @@ export const SFX = {
     clank(v, 0.08, 2.2);
   },
 
+  /** Enter on the title: a game begins. */
+  begin: (v) => jingle(v, 'bell', 0.075, 0.16, [[79, 1], [84, 1], [88, 1], [[91, 96], 4]]),
+  /** Tuning the radio to another station. */
+  tune: (v) => {
+    noise(v, { dur: 0.16, vol: 0.3, filter: 'bandpass', from: 900, to: 3600, q: 2.5 });
+    tone(v, { type: 'sine', from: 2400, to: 700, dur: 0.12, vol: 0.05 });
+  },
+  /** Taking a song or a letter. */
+  pick: (v) => {
+    tone(v, { type: 'square', from: 784, dur: 0.07, vol: 0.16 });
+    tone(v, { type: 'square', from: 1175, dur: 0.14, vol: 0.16, at: 0.07 });
+  },
+  /** Moving to another letter, or past a stage on the map. */
+  tick: (v) => tone(v, { type: 'square', from: 1320, dur: 0.035, vol: 0.1 }),
+
   /** A light of the start signals, and the last one. */
   signal: (v) => tone(v, { type: 'square', from: 523, dur: 0.32, vol: 0.24 }),
   go: (v) => tone(v, { type: 'square', from: 1047, dur: 0.75, vol: 0.24 }),

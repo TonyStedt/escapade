@@ -10,6 +10,8 @@ import { C, createPalette } from './palette';
 export class Framebuffer {
   readonly pixels = new Uint8Array(SCREEN_W * SCREEN_H);
   readonly palette = createPalette();
+  /** 0 is black, 1 is normal. For fades between screens. */
+  brightness = 1;
 
   /** Horizontal run on row y from x0 up to, not including, x1. */
   span(x0: number, x1: number, y: number, color: number): void {
@@ -19,7 +21,8 @@ export class Framebuffer {
   }
 
   rect(x: number, y: number, w: number, h: number, color: number): void {
-    for (let i = 0; i < h; i++) this.span(x, x + w, y + i, color);
+    const top = Math.round(y);
+    for (let i = 0; i < h; i++) this.span(x, x + w, top + i, color);
   }
 
   /**

@@ -155,6 +155,42 @@ export const CAR = {
   maxStray: 500,
 } as const;
 
+/** The start of a run. Times in frames, distances in u from the car. */
+export const START = {
+  /** The car drives in from the side. */
+  driveIn: 100,
+  /** The red lights come on one by one, then all turn green. */
+  lights: [150, 205, 260],
+  go: 315,
+  /** GO! stays on screen this long. */
+  goShown: 60,
+  gantry: 330,
+  flagman: { x: 196, ahead: 190 },
+  /** How fast the revs follow the pedal while the car stands still, per frame. */
+  revUp: 0.045,
+  revDown: 0.03,
+  /** More revs than this when the lights turn green spins the wheels: where the rev bar turns red. */
+  spinRevs: 0.7,
+  spinFrames: 80,
+} as const;
+
+/** The screens around the drive. Times in frames. */
+export const SCREENS = {
+  /** Fade to black and back between screens. */
+  fade: 14,
+  demo: 40 * FPS,
+  title: 12 * FPS,
+  scores: 14 * FPS,
+  /** Time to pick a song and to enter initials. */
+  music: 15 * FPS,
+  initials: 30 * FPS,
+  /** After GAME OVER or the ending, the course map comes up by itself. */
+  gameOver: 5 * FPS,
+  /** On the course map: how long each stage takes to trace, and the wait after it. */
+  trace: 40,
+  map: 6 * FPS,
+} as const;
+
 /** Hitting something solid. Speeds in km/h, times in frames, slides in u per frame. */
 export const CRASH = {
   /** From this speed the car spins; below it, it only bumps. Original value. */

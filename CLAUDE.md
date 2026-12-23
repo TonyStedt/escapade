@@ -4,9 +4,9 @@ A faithful tribute to a classic 1986 sprite-scaling arcade driving game (referre
 "the original"). The full spec is in [SPEC-ESCAPADE.md](SPEC-ESCAPADE.md); read it before any phase
 of work. This file summarizes the conventions that apply to every change.
 
-**Status:** Phases 1-7 done (road engine, car handling, crashes, traffic, scoring, clock, all 15
-stages with forks and checkpoints, five goals with endings, sound and music). Phase 8 (attract mode,
-music select, start sequence, course map, high scores) is next.
+**Status:** Phases 1-8 done (road engine, car handling, crashes, traffic, scoring, clock, all 15
+stages with forks and checkpoints, five goals with endings, sound and music, and every screen around
+the drive). Phase 9 (debug overlay) is next.
 
 ## Commands
 
@@ -82,7 +82,7 @@ music select, start sequence, course map, high scores) is next.
   and enough road that its end is never seen. Traffic stops appearing shortly before the line.
 - Crossing the line sets `Run.finale` (`src/entities/finale.ts`) and `Run.phase` to `goal`, in
   whatever state the car is: crashed, off the road or coasting. `Valet` then parks it, the time left
-  is counted into points, and the ending plays. Enter starts a new run once the scene is on.
+  is counted into points, and the ending plays. Enter moves on once the scene is on.
 - An ending (`src/entities/endings.ts`) is a function of the frame number that puts people and props
   beside the car, with no state of its own. Its people and props are painted in `src/gfx/cast.ts`.
   Look at it with `?goal=a` to `?goal=e`.
@@ -160,10 +160,30 @@ music select, start sequence, course map, high scores) is next.
   A side swipe only skids. Each vehicle scores one overtake.
 - The five vehicles are 3D models in `src/gfx/vehicles.ts`, built in blue and recoloured per paint.
 
+## Screens
+
+- `Flow` (`src/flow.ts`) holds the current `Screen` (`src/ui/screen.ts`: `update`, `render`, `done`) and
+  decides what comes next in `leave()`. It fades between them with `Framebuffer.brightness`.
+- While nobody plays (`Flow.attract`): title, demo, high scores, and again. Enter begins a game: music
+  select, drive, course map, initials if the score makes the table, high scores.
+- `Game` is the driving screen. The demo and the title are a `Game` with an `Autopilot`
+  (`src/entities/autopilot.ts`) at the controls and a fixed seed, so they always go the same way. After
+  changing stages, traffic or handling, check that the demos in `src/ui/attract.ts` still look good.
+- Menus use `MenuInput` (`src/ui/menuinput.ts`): steering steps, the accelerator (or Enter, Space)
+  confirms, the brake goes back. It reads `Input.raw`, without the key ramps, so that quick taps count.
+- Screens other than `Game` must apply a `Backdrop`, or they show the colours of the last stage.
+- The table (`src/core/highscores.ts`) has 20 entries, in localStorage under `escapade.scores`. Anything
+  there that doesn't look like a table is ignored.
+- Times for all screens are in `SCREENS` in `src/core/config.ts`.
+
 ## Clock and phases
 
-- `Game` holds the current `Run` (`src/game.ts`). `Run.phase` is `driving`, then `coasting` once time is up (engine dead, steering and brakes still
-  work), then `over` when the car has stopped, or `goal` after the finish line. Enter starts a new run.
+- A `Game` plays one `Run` (`src/game.ts`). `Run.phase` is `ready` at the start, `driving`, then
+  `coasting` once time is up (engine dead, steering and brakes still work), then `over` when the car has
+  stopped, or `goal` after the finish line. `Game.done` is set by Enter, or a little later by itself.
+- The start (`src/entities/start.ts`, tuned in `START`): the car drives in, three red lights, then green.
+  The clock stands still until then. Revs in the red (above `START.spinRevs`) spin the wheels, which
+  costs a little under a second.
 
 ## Audio
 
@@ -180,8 +200,8 @@ music select, start sequence, course map, high scores) is next.
   explained in `src/audio/song.ts`, which checks that every bar adds up. `MusicPlayer` hands notes to
   the audio clock 0.2 s ahead.
 - Instruments are FM patches in `src/audio/patches.ts`; drums are in `src/audio/drums.ts`.
-- Not used until Phase 8: the effects `signal` and `go`, the `waves` loop, and choosing a song.
-  Until then each run gets the next driving song, and the calm one plays after a run.
+- The title and the demo are silent. The radio plays each song as it is tuned in, over the waves; the
+  chosen one starts again with the drive. The calm song plays from the end of a run to the high scores.
 
 ## Input
 
@@ -191,15 +211,16 @@ music select, start sequence, course map, high scores) is next.
 
 ## Debugging
 
-- In dev builds, `window.game`, `window.fb` and `window.input` are available in the console.
-- `?stage=2-2` in the address starts at that stage, `?goal=c` just before that goal (dev builds only).
-- Keys 1 to 3 change the driving song and 4 plays the calm one (dev builds only).
+- In dev builds, `window.flow`, `window.fb` and `window.input` are available in the console
+  (`flow.game` is the drive in progress).
+- `?stage=2-2` in the address starts at that stage, `?goal=c` just before that goal, both without the
+  start sequence. `?screen=music`, `map`, `initials` or `scores` shows that screen (dev builds only).
 
 ## Controls (current)
 
 Left/Right or A/D to steer · Up/W to accelerate · Down/S to brake · Space to change gear ·
-G for automatic gears on/off · P/Esc to pause · M to mute · Enter to restart after game over. Gamepad: left stick, triggers, A for
-gear, Y for automatic gears.
+G for automatic gears on/off · P/Esc to pause · M to mute · Enter to start a game and to move on.
+Gamepad: left stick, triggers, A for gear, Y for automatic gears, Start, Back to pause.
 
 ## Build order
 

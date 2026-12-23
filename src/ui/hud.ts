@@ -20,8 +20,8 @@ export interface HudState {
   stage: number;
   /** Forks taken so far: false = left, true = right. */
   route: readonly boolean[];
-  /** Past the finish: only what is along the top. */
-  finished: boolean;
+  /** Before the start and past the finish: only what is along the top. */
+  topOnly: boolean;
 }
 
 const REV_STEPS = 20;
@@ -39,7 +39,7 @@ export function drawHud(fb: Framebuffer, s: HudState): void {
   fb.text('LAP', 236, 8, C.yellow);
   fb.textRight(formatLap(s.lap), SCREEN_W - 8, 18, C.white);
 
-  if (s.finished) return;
+  if (s.topOnly) return;
   drawRevs(fb, 8, 186, s.revs);
   fb.text(pad(s.speed, 3, ' '), 8, 200, C.white, 2);
   fb.text('KM/H', 60, 207, C.yellow);
@@ -97,12 +97,12 @@ function drawRouteMap(fb: Framebuffer, x: number, y: number, route: readonly boo
   }
 }
 
-function pad(value: number, width: number, fill: string): string {
+export function pad(value: number, width: number, fill: string): string {
   return String(Math.floor(value)).padStart(width, fill);
 }
 
 /** Frames as m'ss"cc. */
-function formatLap(frames: number): string {
+export function formatLap(frames: number): string {
   const cs = Math.floor((frames * 100) / 60);
   return `${Math.floor(cs / 6000)}'${pad((cs / 100) % 60, 2, '0')}"${pad(cs % 100, 2, '0')}`;
 }

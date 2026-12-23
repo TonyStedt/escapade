@@ -1,9 +1,9 @@
 import { Bitmap, type Point, type Sprite } from './bitmap';
 import { C } from './palette';
 
-/** People and props of the endings. Everyone is about as tall as the car is long on screen. */
+/** People and props of the start and the endings. Everyone is about as tall as the car is long on screen. */
 
-export type Role = 'driver' | 'passenger' | 'host' | 'fanA' | 'fanB';
+export type Role = 'driver' | 'passenger' | 'host' | 'flagman' | 'fanA' | 'fanB';
 
 interface Look {
   hair: number;
@@ -19,6 +19,7 @@ const LOOKS: Record<Role, Look> = {
   driver: { hair: C.hairDark, top: C.shirt, legs: C.jeans },
   passenger: { hair: C.hairFair, longHair: true, top: C.dress, legs: C.skin, dress: true },
   host: { hair: C.rockDark, top: C.ink, legs: C.ink, bowTie: true },
+  flagman: { hair: C.woodDark, top: C.paintYellow, legs: C.white },
   fanA: { hair: C.ink, top: C.paintTeal, legs: C.jeans },
   fanB: { hair: C.woodDark, longHair: true, top: C.paintYellow, legs: C.jeans },
 };
@@ -52,6 +53,10 @@ const POSES = {
   scratchA: { left: [-12, 27], right: [8, 58], mouth: 'sad' },
   scratchB: { left: [-12, 27], right: [5, 61], mouth: 'sad' },
   horror: { left: [-7, 52], right: [7, 52], mouth: 'open' },
+  /** The man at the start. startFlag goes into his right hand in the picture. */
+  flagReady: { left: [-7, 30], right: [17, 34] },
+  flagLow: { left: [-15, 58], right: [21, 44], mouth: 'open' },
+  flagHigh: { left: [-13, 62], right: [15, 62], mouth: 'open' },
   droop: { left: [-7, 24], right: [7, 24], head: 'down', mouth: 'sad' },
   reach: { left: [-19, 45], right: [10, 30], mouth: 'open' },
   rubA: { left: [-6, 36], right: [3, 40], mouth: 'smile' },
@@ -275,3 +280,64 @@ export const heart = once(() => {
   b.poly([[0.2, 5], [12.8, 5], [6.5, 12]], C.dress);
   return b.finish();
 });
+
+/** The flag of the start, held at the bottom centre. It hangs until it is waved. */
+const flags = once(() => {
+  const paint = (cloth: (x: number) => number, tip: Point, hang: boolean) => {
+    const b = new Bitmap(84, 50);
+    const [tx, ty] = tip;
+    b.line(42, 49, tx, ty, C.woodDark, 2);
+    const w = hang ? 13 : 26;
+    const h = hang ? 28 : 19;
+    for (let x = 0; x < w; x++) {
+      for (let y = 0; y < h; y++) {
+        const light = (Math.floor(x / (hang ? 4 : 5)) + Math.floor(y / 5)) % 2 === 0;
+        b.set(tx + 2 + x, ty + y + Math.round(cloth(x)), light ? C.white : C.ink);
+      }
+    }
+    return b.finish();
+  };
+  return {
+    still: paint((x) => x * 0.7, [47, 6], true),
+    waved: [paint((x) => Math.sin(x / 4) * 2 + 3, [50, 6], false), paint((x) => Math.sin(x / 4 + 2.5) * 2.5 + 3, [44, 4], false)],
+  };
+});
+export const startFlag = (waving: boolean, frame: number): Sprite => (waving ? flags().waved[frame % 2] : flags().still);
+
+const gantries = once(() =>
+  [0, 1, 2, 3, 4].map((state) => {
+    const w = 300;
+    const h = 150;
+    const b = new Bitmap(w, h);
+    for (const x of [2, w - 12]) {
+      b.rect(x, 10, 10, h - 10, C.pearlDark);
+      b.rect(x + 2, 10, 3, h - 10, C.pearlLight);
+      for (let y = 40; y < h; y += 24) b.rect(x, y, 10, 10, C.paintRed);
+    }
+    b.rect(0, 6, w, 30, C.ink);
+    b.rect(2, 8, w - 4, 26, C.paintBlue);
+    // Chequered ends, the name in the middle.
+    for (let x = 0; x < 48; x++) {
+      for (let y = 0; y < 26; y++) {
+        const color = (Math.floor(x / 6) + Math.floor(y / 6.5)) % 2 ? C.ink : C.white;
+        b.set(4 + x, 8 + y, color);
+        b.set(w - 5 - x, 8 + y, color);
+      }
+    }
+    b.text('START', Math.round((w - 5 * 24) / 2), 11, C.white, 3);
+    // Three lamps in a box below.
+    b.rect(w / 2 - 50, 38, 100, 36, C.ink);
+    b.rect(w / 2 - 48, 40, 96, 32, C.carTrim);
+    for (let i = 0; i < 3; i++) {
+      const x = w / 2 + (i - 1) * 31;
+      const green = state === 4;
+      const on = green || i < state;
+      b.ellipse(x, 56, 14, 14, C.ink);
+      b.ellipse(x, 56, 12, 12, !on ? C.dim : green ? C.green : C.red);
+      if (on) b.ellipse(x - 3, 52, 4, 3.5, C.white);
+    }
+    return b.finish();
+  }),
+);
+/** The gantry over the start, with this many red lights on, or all of them green. */
+export const startGantry = (lights: number | 'green'): Sprite => gantries()[lights === 'green' ? 4 : lights];

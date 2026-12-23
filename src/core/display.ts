@@ -27,8 +27,9 @@ export class Display {
     window.addEventListener('resize', () => this.resize());
   }
 
-  present({ pixels, palette }: Framebuffer): void {
+  present({ pixels, palette, brightness }: Framebuffer): void {
     const { words, screenCtx, screen } = this;
+    if (brightness < 1) palette = palette.map((color) => dim(color, brightness));
     for (let i = 0; i < pixels.length; i++) words[i] = palette[pixels[i]];
     this.bufferCtx.putImageData(this.image, 0, 0);
     screenCtx.imageSmoothingEnabled = false;
@@ -47,6 +48,13 @@ export class Display {
     this.screen.style.width = `${this.screen.width / dpr}px`;
     this.screen.style.height = `${this.screen.height / dpr}px`;
   }
+}
+
+/** Darken an RGBA word. */
+function dim(color: number, brightness: number): number {
+  let out = 0xff000000;
+  for (let shift = 0; shift < 24; shift += 8) out |= Math.round(((color >>> shift) & 0xff) * brightness) << shift;
+  return out >>> 0;
 }
 
 function get2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
