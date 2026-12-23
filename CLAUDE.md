@@ -13,6 +13,8 @@ the drive). Phase 9 (debug overlay) is next.
 - `npm run dev` starts the Vite dev server on port 5174 (so it can run next to `../sortie`).
 - `npm run typecheck` runs `tsc` with no emit.
 - `npm run build` runs typecheck plus the production build into `dist/`.
+- Every push to `main` builds the game and publishes it to GitHub Pages
+  (`.github/workflows/deploy.yml`). The repo's Pages source must be "GitHub Actions".
 
 ## Legal / originality (non-negotiable)
 
@@ -174,6 +176,14 @@ the drive). Phase 9 (debug overlay) is next.
 - Screens other than `Game` must apply a `Backdrop`, or they show the colours of the last stage.
 - The table (`src/core/highscores.ts`) has 20 entries, in localStorage under `escapade.scores`. Anything
   there that doesn't look like a table is ignored.
+- If `VITE_SCORES_URL` is set (`.env.local` here, the `SCORES_URL` repo variable for the published
+  game), the table is shared through a Cloudflare Worker with a D1 database. The server serves several
+  games and lives in `../sortie/worker`; ESCAPADE's rules are in `games/escapade.sql` there. If the
+  initials' letters, the table size or the score step change, change them there too.
+- `HighScores` never makes the game wait. It fetches the table at page load, before each demo and at the
+  end of a run, and queues runs in localStorage (`escapade.scores.unsent`) until the server has them.
+  `ScoreServer` (`src/core/scoreserver.ts`) packs route, stage, goal and time into one text field.
+- Runs started with `?stage=` or `?goal=` are never sent.
 - Times for all screens are in `SCREENS` in `src/core/config.ts`.
 
 ## Clock and phases

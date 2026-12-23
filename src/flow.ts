@@ -1,5 +1,5 @@
 import { SCREENS } from './core/config';
-import { HighScores, type Result } from './core/highscores';
+import type { HighScores, Result } from './core/highscores';
 import type { MenuControls } from './core/input';
 import { Rng } from './core/rng';
 import { Game, type RunOptions } from './game';
@@ -22,7 +22,6 @@ export class Flow {
   attract = true;
   /** Song chosen on the radio, as an index into DRIVING_SONGS. */
   track = 0;
-  readonly scores = new HighScores();
   /** Shared by all runs, so that each one gets different traffic. */
   private readonly rng = new Rng();
   private demos = 0;
@@ -38,6 +37,7 @@ export class Flow {
   /** @param test where runs begin, for testing. Such a run starts at once. */
   constructor(
     private readonly controls: MenuControls,
+    readonly scores: HighScores,
     private readonly test: Omit<RunOptions, 'rng'> | null = null,
   ) {
     if (test) {
@@ -94,6 +94,8 @@ export class Flow {
       const { result, player } = screen.run;
       this.autoGear = player.autoGear;
       this.result = result;
+      // The course map gives it time to arrive before the run gets its place.
+      this.scores.refresh();
       this.go(() => new CourseMap(controls, result));
     } else if (screen instanceof CourseMap && this.result) {
       const { result } = this;
@@ -102,13 +104,14 @@ export class Flow {
       else this.go(() => new Initials(controls, result, place, this.initials));
     } else if (screen instanceof Initials && this.result) {
       this.initials = screen.name;
-      const place = this.scores.add(screen.name, this.result);
+      const place = this.scores.add(screen.name, this.result, !this.test);
       this.go(() => new ScoreTable(this.scores.entries, place, controls));
     } else if (screen instanceof DemoScreen) {
       this.go(() => new ScoreTable(this.scores.entries), true);
     } else if (screen instanceof ScoreTable) {
       this.go(() => new TitleScreen(), true);
     } else {
+      this.scores.refresh();
       this.go(() => new DemoScreen(this.demos++), true);
     }
   }
