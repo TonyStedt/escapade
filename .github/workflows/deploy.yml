@@ -30,8 +30,8 @@ jobs:
       - run: npm ci
       - run: npm run build
         env:
-          # Shared high scores (server: worker/ in the sortie repo). Unset: scores stay in each browser.
-          VITE_SCORES_URL: ${{ vars.SCORES_URL }}
+          # Shared high scores (server: worker/ in the sortie repo). Without it, scores stay in each browser.
+          VITE_SCORES_URL: https://arcade-scores.tonystedt.workers.dev/scores/escapade
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
