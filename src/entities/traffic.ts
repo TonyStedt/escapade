@@ -49,15 +49,18 @@ export class Traffic {
     private readonly rng: Rng,
   ) {}
 
-  /** Call after the player has moved. Handles contact with the player too. */
-  update(player: Player, limit: number): TrafficEvents {
+  /**
+   * Call after the player has moved. Handles contact with the player too.
+   * @param solid false lets the player drive through the others, for testing
+   */
+  update(player: Player, limit: number, solid = true): TrafficEvents {
     this.spawn(player, limit);
     let overtakes = 0;
     for (const v of this.vehicles) {
       const before = v.z - player.previousZ;
       this.drive(v, player);
       const after = v.z - player.carZ;
-      this.touch(v, player, before, after);
+      if (solid) this.touch(v, player, before, after);
       if (!v.passed && after < 0 && !player.crash) {
         v.passed = true;
         // Cars on the other side of a fork don't count.

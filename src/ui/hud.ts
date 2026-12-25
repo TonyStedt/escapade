@@ -20,6 +20,8 @@ export interface HudState {
   stage: number;
   /** Forks taken so far: false = left, true = right. */
   route: readonly boolean[];
+  /** Marks a run whose score won't be shared. */
+  test: boolean;
   /** Before the start and past the finish: only what is along the top. */
   topOnly: boolean;
 }
@@ -38,6 +40,7 @@ export function drawHud(fb: Framebuffer, s: HudState): void {
   fb.textRight(pad(s.score, 8, ' '), 216, 8, C.white);
   fb.text('LAP', 236, 8, C.yellow);
   fb.textRight(formatLap(s.lap), SCREEN_W - 8, 18, C.white);
+  if (s.test) fb.text('TEST', 104, 18, C.orangeLight);
 
   if (s.topOnly) return;
   drawRevs(fb, 8, 186, s.revs);

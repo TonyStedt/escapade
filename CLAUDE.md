@@ -4,9 +4,9 @@ A faithful tribute to a classic 1986 sprite-scaling arcade driving game (referre
 "the original"). The full spec is in [SPEC-ESCAPADE.md](SPEC-ESCAPADE.md); read it before any phase
 of work. This file summarizes the conventions that apply to every change.
 
-**Status:** Phases 1-8 done (road engine, car handling, crashes, traffic, scoring, clock, all 15
+**Status:** All nine phases done (road engine, car handling, crashes, traffic, scoring, clock, all 15
 stages with forks and checkpoints, five goals with endings, sound and music, and every screen around
-the drive). Phase 9 (debug overlay) is next.
+the drive, debug overlay). What is left is tuning the difficulty.
 
 ## Commands
 
@@ -183,7 +183,8 @@ the drive). Phase 9 (debug overlay) is next.
 - `HighScores` never makes the game wait. It fetches the table at page load, before each demo and at the
   end of a run, and queues runs in localStorage (`escapade.scores.unsent`) until the server has them.
   `ScoreServer` (`src/core/scoreserver.ts`) packs route, stage, goal and time into one text field.
-- Runs started with `?stage=` or `?goal=` are never sent.
+- Test runs (`Run.test`) are never sent: those started with `?stage=`, `?goal=` or the debug keys, and any
+  run where F2 or F3 was on, even for a moment. They show TEST under the score.
 - Times for all screens are in `SCREENS` in `src/core/config.ts`.
 
 ## Clock and phases
@@ -223,6 +224,16 @@ the drive). Phase 9 (debug overlay) is next.
 
 - In dev builds, `window.flow`, `window.fb` and `window.input` are available in the console
   (`flow.game` is the drive in progress).
+- The debug overlay (`src/ui/debug.ts`) is in dev builds only:
+  - F1 opens the panel: frames drawn and updates per second, work per frame in ms, stage, metres driven,
+    lanes, traffic, curve, the speed that curve can be held at, slope, and X (u from the middle of the road).
+    The strip shows the bends for the next 800 m, right-hand ones upwards. Red: too fast to hold.
+  - F2 stops the clock and F3 turns off collisions (`Flow.aids`). Lap and total time still run.
+  - F4 shows hitboxes: scenery orange, traffic red (yellow just after contact), the player green. The player
+    counts as a line across the road, so a vehicle's box is where that line touches it.
+  - B and N go to the previous and next stage while the panel is open. Not `[` and `]`, which aren't
+    plain keys on a Swedish keyboard.
+- Production builds leave all of this out. Keep it that way: gate debug features on `import.meta.env.DEV`.
 - `?stage=2-2` in the address starts at that stage, `?goal=c` just before that goal, both without the
   start sequence. `?screen=music`, `map`, `initials` or `scores` shows that screen (dev builds only).
 

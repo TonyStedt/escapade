@@ -25,6 +25,16 @@ export class Framebuffer {
     for (let i = 0; i < h; i++) this.span(x, x + w, top + i, color);
   }
 
+  /** @param clip rows from here down are not drawn */
+  line(x0: number, y0: number, x1: number, y1: number, color: number, clip = SCREEN_H): void {
+    const steps = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))));
+    for (let i = 0; i <= steps; i++) {
+      const x = Math.round(x0 + ((x1 - x0) * i) / steps);
+      const y = Math.round(y0 + ((y1 - y0) * i) / steps);
+      if (y < clip) this.span(x, x + 1, y, color);
+    }
+  }
+
   /**
    * Draw a sprite with its bottom centre at (x, y), nearest-neighbour scaled.
    * @param clip rows from here down are not drawn

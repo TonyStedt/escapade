@@ -35,6 +35,14 @@ const BANNER = 240;
 /** For testing: how far before the goal to start, in metres. */
 const TEST_RUN_UP = 180;
 
+/** Help for testing, switched on and off during a run (see src/ui/debug.ts). */
+export interface Aids {
+  /** The clock stands still. */
+  freeze: boolean;
+  /** Nothing can be hit. */
+  ghost: boolean;
+}
+
 export interface RunOptions {
   first?: StageDef;
   rng: Rng;
@@ -42,6 +50,9 @@ export interface RunOptions {
   start?: boolean;
   /** Start just before the goal, for testing. */
   atGoal?: boolean;
+  /** Not a real run: its score is not shared. */
+  test?: boolean;
+  aids?: Aids;
 }
 
 /** One drive through the route tree. */
@@ -67,10 +78,13 @@ export class Run {
   start: StartSequence | null = null;
   /** Set when the car crosses the finish line. */
   finale: Finale | null = null;
+  /** Started part of the way, or helped by Aids at any time. */
+  test: boolean;
   /** The stage being driven. The next one starts at its checkpoint. */
   leg: Leg;
 
-  constructor({ first = FIRST_STAGE, rng, start, atGoal }: RunOptions) {
+  constructor({ first = FIRST_STAGE, rng, start, atGoal, test = false }: RunOptions) {
+    this.test = test;
     this.traffic = new Traffic(this.course, rng);
     this.backdrop = new Backdrop(first);
     this.leg = this.add(first);
@@ -162,12 +176,14 @@ export class Game {
   private sinceEnd = 0;
   /** The player's controls without the engine. */
   private readonly deadEngine: Controls;
+  private readonly aids: Aids | undefined;
 
   constructor(
     private readonly controls: Controls,
     options: RunOptions,
   ) {
     this.run = new Run(options);
+    this.aids = options.aids;
     this.deadEngine = {
       get steer() {
         return controls.steer;
@@ -185,8 +201,9 @@ export class Game {
     else if (this.controls.pressed('pause')) this.paused = !this.paused;
     if (this.paused) return;
     this.frame++;
-    const { run } = this;
+    const { run, aids } = this;
     const { player, finale, start } = run;
+    if (aids?.freeze || aids?.ghost) run.test = true;
     if (run.phase === 'over' || finale?.over) this.sinceEnd++;
     const canLeave = run.phase === 'over' || finale?.playing === true;
     if (this.sinceEnd > SCREENS.gameOver || (canLeave && this.controls.pressed('start'))) this.done = true;
@@ -210,8 +227,8 @@ export class Game {
       return;
     }
     player.update(run.phase === 'driving' ? this.controls : this.deadEngine, run.course);
-    const { overtakes } = run.traffic.update(player, run.traffickers);
-    if (!player.crash) {
+    const { overtakes } = run.traffic.update(player, run.traffickers, !aids?.ghost);
+    if (!player.crash && !aids?.ghost) {
       const hit = run.scenery.hitBetween(player.previousZ, player.carZ, player.x, CAR.hitHalf, player.struckZ);
       if (hit) player.hit(hit);
     }
@@ -225,7 +242,7 @@ export class Game {
     if (this.frame % 2 === 0 && !player.crash && !player.offRoad) run.score += drivingScore(player.speed);
 
     if (run.banner > 0) run.banner--;
-    if (run.clock > 0) run.clock--;
+    if (run.clock > 0 && !aids?.freeze) run.clock--;
     run.advance();
     if (run.clock === 0 && !run.finale) run.phase = player.speed === 0 && !player.crash ? 'over' : 'coasting';
   }
@@ -277,6 +294,7 @@ export class Game {
       auto: player.autoGear,
       stage: Number(run.leg.stage.id[0]),
       route: run.route,
+      test: run.test,
       topOnly: finale !== null || run.start?.parked === false,
     });
   }
@@ -284,7 +302,7 @@ export class Game {
   private drawMessages(fb: Framebuffer): void {
     const { run } = this;
     const { finale } = run;
-    if (this.paused) fb.textCentered('PAUSED', 80, C.white, 2);
+    if (this.paused) fb.textCentered('PAUSED', 92, C.white, 2);
     else if (finale?.over) drawResult(fb, run.total, this.frame);
     else if (finale && !finale.playing) drawGoal(fb, finale.bonus, this.frame);
     else if (run.phase === 'coasting') fb.textCentered('TIME OVER', 72, C.red, 2);

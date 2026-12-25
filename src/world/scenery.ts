@@ -132,18 +132,22 @@ export class Scenery {
     }
   }
 
+  /** What a car can run into between two distances. Something that spans the road is only solid at its legs. */
+  *solids(from: number, to: number): Generator<{ x: number; z: number; half: number }> {
+    for (const { def, z, x } of this.between(from, to)) {
+      if (def.hit === 0) continue;
+      for (const foot of def.legs ? [x - def.legs, x + def.legs] : [x]) yield { x: foot, z, half: def.hit };
+    }
+  }
+
   /**
    * The first solid object met on the way from one distance to another, if any.
    * @param ignoreZ an object already dealt with
    */
   hitBetween(from: number, to: number, x: number, half: number, ignoreZ: number): Hit | null {
-    for (const { def, z, x: middle } of this.between(from, to)) {
-      if (def.hit === 0 || z === ignoreZ) continue;
-      const reach = def.hit + half;
-      // Something that spans the road is only solid at its legs.
-      for (const foot of def.legs ? [middle - def.legs, middle + def.legs] : [middle]) {
-        if (Math.abs(foot - x) < reach) return { x: foot, z, reach };
-      }
+    for (const solid of this.solids(from, to)) {
+      const reach = solid.half + half;
+      if (solid.z !== ignoreZ && Math.abs(solid.x - x) < reach) return { x: solid.x, z: solid.z, reach };
     }
     return null;
   }

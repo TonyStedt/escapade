@@ -39,6 +39,11 @@ export function findStage(id: string): StageDef | undefined {
   return ALL.find((stage) => stage.id === id);
 }
 
+/** The stage so many places further on in the list from 1-1 to 5-5, which goes round. */
+export function stageFrom(stage: StageDef, step: number): StageDef {
+  return ALL[(ALL.indexOf(stage) + step + ALL.length) % ALL.length];
+}
+
 /** The stage after a fork: from N-k, left leads to (N+1)-k and right to (N+1)-(k+1). */
 export function nextStage(id: string, side: -1 | 1): StageDef | undefined {
   const [level, branch] = id.split('-').map(Number);
